@@ -86,7 +86,9 @@ pub fn paste() -> Option<String> {
     }
 }
 
-#[cfg(test)]
+// Só em Unix fora do macOS: é a única plataforma com teste aqui, e no resto o
+// `use super::*` ficaria sem uso (`-D warnings` no CI).
+#[cfg(all(test, unix, not(target_os = "macos")))]
 mod tests {
     use super::*;
 
@@ -97,7 +99,6 @@ mod tests {
     /// `cargo test -p porecatu-ui clipboard -- --ignored`.
     #[test]
     #[ignore = "sobrescreve o clipboard do sistema; exige sessão gráfica"]
-    #[cfg(all(unix, not(target_os = "macos")))]
     fn copied_text_outlives_the_copy_call() {
         let marker = "porecatu-clipboard-regression";
         copy(marker);
