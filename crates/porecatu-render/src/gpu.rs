@@ -94,6 +94,63 @@ pub(crate) fn pick_alpha_mode(
     }
 }
 
+/// Descritor da `Instance` do processo (ADR-0120).
+///
+/// Fora do Windows o display handle da janela entra na criação: é dele que o
+/// `wgpu-hal` escolhe o display do EGL. Sem ele o backend GL cai no EGL
+/// "surfaceless" e fica incompatível com a surface de X11 ou Wayland, de modo
+/// que só um Vulkan (na prática o Lavapipe, em CPU) apresentava na janela. No
+/// Windows (Vulkan/DX12) o handle não faz diferença e o descritor segue o de
+/// `Instance::default()`, o caminho verificado ao vivo.
+fn instance_descriptor<W>(window: &Arc<W>) -> wgpu::InstanceDescriptor
+where
+    W: HasDisplayHandle + Send + Sync + 'static,
+{
+    #[cfg(windows)]
+    {
+        let _ = window;
+        wgpu::InstanceDescriptor::new_without_display_handle()
+    }
+    #[cfg(not(windows))]
+    {
+        wgpu::InstanceDescriptor::new_with_display_handle(Box::new(DisplayOwner(window.clone())))
+    }
+}
+
+/// Dono do display handle de uma janela. O `wgpu` pede `Debug` do handle, e
+/// não faz sentido exigi-lo de todo `W` que o chamador usa: o newtype só
+/// delega `HasDisplayHandle`.
+#[cfg(not(windows))]
+struct DisplayOwner<W>(Arc<W>);
+
+#[cfg(not(windows))]
+impl<W> std::fmt::Debug for DisplayOwner<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DisplayOwner")
+    }
+}
+
+#[cfg(not(windows))]
+impl<W: HasDisplayHandle> HasDisplayHandle for DisplayOwner<W> {
+    fn display_handle(&self) -> Result<wgpu::rwh::DisplayHandle<'_>, wgpu::rwh::HandleError> {
+        self.0.display_handle()
+    }
+}
+
+/// Preferência de energia do `request_adapter` (ADR-0120). O default do
+/// `wgpu` (`None`) não ordena os adapters: vale a ordem dos backends, Vulkan
+/// antes de GL, e um Vulkan em CPU (Lavapipe) ganhava da GPU integrada que só
+/// fala GL (Intel Haswell, sem Vulkan completo). `LowPower` põe integrada,
+/// depois discreta, e a CPU por último, o que é também o que um terminal
+/// quer. No Windows segue `None`, como na verificação ao vivo.
+fn power_preference() -> wgpu::PowerPreference {
+    if cfg!(windows) {
+        wgpu::PowerPreference::None
+    } else {
+        wgpu::PowerPreference::LowPower
+    }
+}
+
 impl GpuContext {
     /// Cria o contexto do processo e a `WindowSurface` da primeira janela
     /// juntos -- o `Adapter` é escolhido compatível com a surface dela
@@ -155,13 +212,15 @@ impl GpuContext {
         let (instance, surface) = match preferred {
             Some(pair) => pair,
             None => {
-                let instance = wgpu::Instance::default();
+                let instance = wgpu::Instance::new(instance_descriptor(&window));
                 let surface = instance
                     .create_surface(window)
                     .expect("criação da surface wgpu falhou");
                 (instance, surface)
             }
         };
+        // ADR-0120: `power_preference()` mantém o Lavapipe/llvmpipe atrás de
+        // qualquer GPU (integrada ou discreta) que apresente nesta surface.
         // RF-11.26/ADR-0001 (tabela de riscos: "driver GPU ruim / VM sem
         // aceleração ... wgpu cai para backend software; detectar e avisar
         // no primeiro start"): a primeira tentativa pede hardware; se ela
@@ -173,6 +232,7 @@ impl GpuContext {
         // recuperação possível.
         let (adapter, used_fallback_request) = match instance
             .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: power_preference(),
                 compatible_surface: Some(&surface),
                 ..Default::default()
             })

@@ -29,6 +29,14 @@ primeiro release.
 
 ### Corrigido
 
+- **Aceleração de GPU no Linux** ([ADR-0120](docs/adr/0120-aceleracao-de-gpu-no-linux-display-handle-e-preferencia-de-energia.md)).
+  Em máquina cuja GPU só fala GL (Intel Haswell, por exemplo) o render caía no
+  Lavapipe (Vulkan em CPU), com ~200% de CPU em repouso. A `Instance` agora
+  nasce com o display handle da janela e o adaptador é pedido com
+  `PowerPreference::LowPower`, o que põe a GPU integrada na frente da CPU.
+  Medido em instância de teste isolada: ~5% de CPU. Só fora do Windows; o
+  fallback de software e o aviso do RF-11.26 seguem como antes.
+
 - **Gráficos de braille do `btop` dançando para os lados** com fonte de
   terminal sem braille (como a `Google Sans Code`). Desde o
   [ADR-0116](docs/adr/0116-glyph-de-fallback-encaixado-pela-tinta.md), o glyph

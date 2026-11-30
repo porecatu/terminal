@@ -121,6 +121,7 @@
 | [0117](0117-recorte-da-iosevka-sem-largos-e-espremidos.md) | Recorte da Iosevka sem os caracteres largos e os símbolos espremidos | Proposto — implementado; smoke test só no Windows; aval visual do dono pendente · revisa ADR-0025 (**parcial**) |
 | [0118](0118-botoes-de-rolagem-da-barra-de-abas-cheia.md) | Botões de rolagem da barra de abas cheia: retangulares, de cima a baixo, com hover e clique | Proposto — implementado; verificado só por teste automatizado; aval visual do dono pendente · revisa ADR-0084 §1 (**parcial**) |
 | [0119](0119-tamanho-da-fonte-da-barra-de-abas-segue-o-sistema.md) | Tamanho da fonte da barra de abas segue o sistema: rótulo da aba, nome do grupo e renomear com o tamanho padrão da fonte do sistema, não `[terminal.font] size` | Proposto — aval visual pendente |
+| [0120](0120-aceleracao-de-gpu-no-linux-display-handle-e-preferencia-de-energia.md) | Aceleração de GPU no Linux: display handle na `Instance` e preferência de energia baixa | Proposto — implementado; verificado ao vivo no Linux (X11, Intel Haswell) em instância de teste isolada; aval do dono pendente |
 
 ## Convenção
 
