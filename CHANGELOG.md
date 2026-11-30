@@ -29,6 +29,13 @@ primeiro release.
 
 ### Corrigido
 
+- **Copiar e colar no Linux (X11)** ([ADR-0013](docs/adr/0013-mouse-selecao-e-clipboard.md)).
+  Sem gerenciador de clipboard, o texto copiado sumia no instante seguinte,
+  porque o `Clipboard` do `arboard` era solto no fim de cada cópia e levava a
+  seleção junto. Agora um único `Clipboard` vive pelo processo todo, em Unix
+  fora do macOS. Windows e macOS não mudam. O conteúdo ainda some quando o
+  Porecatu fecha, a menos que haja um gerenciador de clipboard.
+
 - **Aceleração de GPU no Linux** ([ADR-0120](docs/adr/0120-aceleracao-de-gpu-no-linux-display-handle-e-preferencia-de-energia.md)).
   Em máquina cuja GPU só fala GL (Intel Haswell, por exemplo) o render caía no
   Lavapipe (Vulkan em CPU), com ~200% de CPU em repouso. A `Instance` agora
