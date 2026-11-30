@@ -31,7 +31,7 @@ dirs = "7"
 # como `wgpu` e `toml_edit`. MIT OR Apache-2.0; o `zune-jpeg` que a feature
 # `jpeg` traz é MIT OR Apache-2.0 OR Zlib. Compatíveis com GPLv3.
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
-notify = "8.2.0"
+notify = "9.0.0"
 # Abre/revela hyperlinks OSC 8 (ADR-0042 §6): `unsafe` da chamada de
 # plataforma (ShellExecuteW/xdg-open/open) fica dentro do crate, como
 # arboard/portable-pty/png/win32job já fazem. MIT OR Apache-2.0, compatível
