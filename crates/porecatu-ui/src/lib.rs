@@ -3694,6 +3694,30 @@ impl WindowState {
     /// (canal 1, ADR-0014) -- sem isso ficaria uma aba sem `Terminal`
     /// nenhum atrás.
     ///
+    /// RF-3.10: the saved directory of a restored pane is gone, and the pane
+    /// opens in `effective` (the startup directory, or the home when there is
+    /// none, as `porecatu-pty` does). The pane records where it really is:
+    /// otherwise the status bar, the Git branch and every reader of
+    /// `Tab::cwd` kept showing the missing path until an OSC 7 arrived (found
+    /// on Linux, where a shell without OSC 7 never corrects it).
+    fn forget_missing_cwd(
+        &mut self,
+        tab_id: TabId,
+        pane_id: PaneId,
+        missing: Option<&PathBuf>,
+        effective: Option<&PathBuf>,
+    ) {
+        if missing.is_none() {
+            return;
+        }
+        let Some(dir) = effective.cloned().or_else(dirs::home_dir) else {
+            return;
+        };
+        if let Some(tab) = self.workspace.tab_mut(tab_id) {
+            tab.set_pane_cwd(pane_id, dir);
+        }
+    }
+
     /// RF-3.10 (ADR-0017 §5): o `cwd` é verificado **aqui**, no momento em
     /// que a aba sobe de verdade -- nunca adiantado para toda aba
     /// `NotStarted` de uma restauração, que seria N chamadas de `exists()`
@@ -3761,6 +3785,7 @@ impl WindowState {
             });
         let (cwd, missing_cwd_note) =
             session_writer::resolve_tab_cwd(cwd, cwd_exists, startup_directory);
+        self.forget_missing_cwd(tab_id, pane_id, missing_cwd_note.as_ref(), cwd.as_ref());
         let pty_config = SpawnConfig {
             // `None` = detecta automaticamente (`porecatu_pty::spawn` cai em
             // `resolve_default_shell`) -- `program` presente tem
@@ -3957,6 +3982,7 @@ impl WindowState {
         let cwd_exists = cwd.as_ref().is_none_or(|p| p.is_dir());
         let (cwd, missing_cwd_note) =
             session_writer::resolve_tab_cwd(cwd, cwd_exists, startup_directory);
+        self.forget_missing_cwd(tab_id, pane_id, missing_cwd_note.as_ref(), cwd.as_ref());
         let pty_config = SpawnConfig {
             program: profile.program.clone(),
             args: profile.args.clone(),
