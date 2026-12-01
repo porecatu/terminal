@@ -120,7 +120,8 @@ impl ProcessGroup {
     }
 
     /// Test-only: a group rooted at an arbitrary PID, without spawning a PTY.
-    #[cfg(all(test, unix))]
+    /// Only the Linux thread tests use it, so it exists only there.
+    #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn for_root_pid(root_pid: u32) -> Self {
         Self { root_pid }
     }
