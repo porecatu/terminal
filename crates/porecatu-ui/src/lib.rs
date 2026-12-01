@@ -368,6 +368,17 @@ mod transparency_tests {
     }
 }
 
+/// The desktop file id (`packaging/linux/porecatu.desktop`), used as the
+/// Wayland `app_id` and the X11 `WM_CLASS` of every window.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "freebsd",
+    target_os = "dragonfly",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+const APP_ID: &str = "porecatu";
+
 /// Atributos comuns a toda janela do Porecatu (ADR-0027: sem decoração
 /// nativa fora do macOS, onde o semáforo continua nativo). Compartilhado
 /// por [`App::open_window`] e [`App::open_window_from_session`] -- cada
@@ -387,6 +398,22 @@ fn base_window_attributes(transparent: bool) -> WindowAttributes {
         // `create_window_with_attributes` cria a janela invisível, monta o
         // adaptador, e só então chama `window.set_visible(true)`.
         .with_visible(false);
+    // Wayland `app_id` and X11 `WM_CLASS`: the name of `porecatu.desktop`,
+    // which is how the compositor and the dock tie the window to its icon and
+    // name, and what a window rule (sway, i3) matches. Without it winit leaves
+    // the Wayland `app_id` empty (found on Linux, in a nested sway); on X11 it
+    // used the executable name, which is the same today.
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "dragonfly",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        use winit::platform::wayland::WindowAttributesExtWayland;
+        attributes = attributes.with_name(APP_ID, APP_ID);
+    }
     // macOS: decorations volta a `true` -- o semáforo nativo (traffic
     // lights) é o controle de janela do ADR-0027 lá, não botões nossos
     // (ver `chrome::paint`/`tab_bar::left_inset`).

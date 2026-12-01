@@ -291,14 +291,13 @@ fecha a tela junto, e, se houver alterações pendentes, pergunta antes.
 se declara janela de diálogo, então ela **flutua** sobre a janela de
 terminal em vez de dividir a tela com ela, sem regra nenhuma no config do
 gerenciador. No **Wayland** (sway e afins) não há esse sinal; para que ela
-flutue, use uma regra pelo título, que segue o idioma da interface — por
-exemplo, no sway:
+flutue, use uma regra pelo `app_id` do Porecatu (`porecatu`, o mesmo nome
+do `porecatu.desktop`) e pelo título, que segue o idioma da interface —
+por exemplo, no sway:
 
 ```
-for_window [title="^Configurações$"] floating enable
+for_window [app_id="^porecatu$" title="^(Configurações|Settings)$"] floating enable
 ```
-
-(`"^Settings$"` com a interface em inglês.)
 
 ### Os grupos
 

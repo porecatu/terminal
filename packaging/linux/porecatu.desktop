@@ -7,3 +7,4 @@ Icon=porecatu
 Terminal=false
 Categories=System;TerminalEmulator;
 StartupNotify=true
+StartupWMClass=porecatu
