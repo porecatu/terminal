@@ -825,6 +825,10 @@ title = "Sitzung konnte nicht gelöscht werden"
 title = "Keine GPU-Beschleunigung"
 body = "Kein Adapter mit Hardwarebeschleunigung gefunden; Darstellung per Software (langsamer)."
 
+[notice.opaque_window]
+title = "Fenstertransparenz nicht verfügbar"
+body = "Dieses Grafik-Backend kann das Fenster nicht transluzent darstellen; es wurde undurchsichtig geöffnet. Die Deckkraft-Einstellungen haben hier keine Wirkung."
+
 [notice.font_not_found]
 title = "Schriftfamilie nicht gefunden"
 body = "\"{family}\" ist nicht installiert; eine Monospace-Schrift des Systems wird verwendet."

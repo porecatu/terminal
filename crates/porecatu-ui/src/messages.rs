@@ -1412,6 +1412,10 @@ registry! {
             title(),
             body(),
         },
+        opaque_window {
+            title(),
+            body(),
+        },
         font_not_found {
             title(),
             body(family),

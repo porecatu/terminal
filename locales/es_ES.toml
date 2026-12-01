@@ -825,6 +825,10 @@ title = "No se pudo eliminar la sesión"
 title = "Sin aceleración por GPU"
 body = "No se encontró ningún adaptador con aceleración por hardware; se dibuja por software (más lento)."
 
+[notice.opaque_window]
+title = "Transparencia de ventana no disponible"
+body = "Este backend gráfico no puede hacer la ventana translúcida; se abrió opaca. Las opciones de opacidad no tienen efecto aquí."
+
 [notice.font_not_found]
 title = "Familia de fuente no encontrada"
 body = "\"{family}\" no está instalada; se usa una fuente monoespaciada del sistema."

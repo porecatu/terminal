@@ -871,6 +871,10 @@ title = "Não foi possível excluir a sessão"
 title = "Sem aceleração de GPU"
 body = "Nenhum adapter com aceleração de hardware foi encontrado; desenhando por software (mais lento)."
 
+[notice.opaque_window]
+title = "Transparência da janela indisponível"
+body = "Este backend gráfico não consegue deixar a janela translúcida; ela abriu opaca. As opções de opacidade não têm efeito aqui."
+
 [notice.font_not_found]
 title = "Família de fonte não encontrada"
 body = "\"{family}\" não está instalada; usando uma monoespaçada do sistema."

@@ -27,6 +27,14 @@ primeiro release.
   já está fica apagado. A roda do mouse segue rolando. Sem acessibilidade
   própria ainda. Aval visual do dono pendente.
 
+- **Aviso de janela que abriu opaca**
+  ([ADR-0120](docs/adr/0120-aceleracao-de-gpu-no-linux-display-handle-e-preferencia-de-energia.md)).
+  Com `[appearance.window] opacity` abaixo de 1.0 (ou fundo do terminal
+  translúcido sem imagem da janela) num backend que não compõe com o desktop,
+  hoje o GL do `wgpu` no Linux, a janela abre opaca e o app agora avisa, uma
+  vez por processo, em vez de ignorar a opção em silêncio. Textos em todos os
+  idiomas. Não troca de backend.
+
 ### Corrigido
 
 - **Copiar e colar no Linux (X11)** ([ADR-0013](docs/adr/0013-mouse-selecao-e-clipboard.md)).

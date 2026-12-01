@@ -825,6 +825,10 @@ title = "Impossible de supprimer la session"
 title = "Pas d'accélération GPU"
 body = "Aucun adaptateur avec accélération matérielle trouvé ; dessin logiciel (plus lent)."
 
+[notice.opaque_window]
+title = "Transparence de la fenêtre indisponible"
+body = "Ce backend graphique ne peut pas rendre la fenêtre translucide ; elle s'est ouverte opaque. Les réglages d'opacité n'ont aucun effet ici."
+
 [notice.font_not_found]
 title = "Famille de police introuvable"
 body = "\"{family}\" n'est pas installée ; police à chasse fixe du système utilisée."

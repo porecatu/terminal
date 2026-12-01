@@ -286,6 +286,14 @@ fn wants_transparent(config: &porecatu_config::Config) -> bool {
         || (config.terminal.background_opacity < 1.0 && !window_image_configured(config))
 }
 
+/// A janela pediu translucidez ([`wants_transparent`]) mas a surface não
+/// compõe com o desktop: o app abre opaco e as opacidades não têm efeito.
+/// É o que o backend GL do `wgpu` faz hoje (só declara `Opaque`), então o
+/// aviso existe para o usuário não ficar sem saber por quê (ADR-0120).
+fn opaque_fallback(wants_transparent: bool, surface_transparent: bool) -> bool {
+    wants_transparent && !surface_transparent
+}
+
 /// `[appearance.window.background_image] path` não está vazio. Critério da
 /// configuração, não do estado de carga: uma imagem que falhou ou ainda
 /// carrega decide igual a uma pronta, para que toda janela -- a que nasceu
@@ -311,7 +319,7 @@ fn backdrop_punch(surface_transparent: bool, window_image_configured: bool) -> b
 
 #[cfg(test)]
 mod transparency_tests {
-    use super::{backdrop_punch, wants_transparent, window_image_configured};
+    use super::{backdrop_punch, opaque_fallback, wants_transparent, window_image_configured};
 
     fn config(window: f64, terminal: f64, image: &str) -> porecatu_config::Config {
         let mut config = porecatu_config::Config::default();
@@ -332,6 +340,14 @@ mod transparency_tests {
     fn the_window_opacity_always_wants_a_transparent_surface() {
         assert!(wants_transparent(&config(0.8, 1.0, "")));
         assert!(wants_transparent(&config(0.8, 0.5, "fundo.png")));
+    }
+
+    #[test]
+    fn the_opaque_fallback_only_exists_when_translucency_was_asked_and_refused() {
+        assert!(opaque_fallback(true, false));
+        assert!(!opaque_fallback(true, true));
+        assert!(!opaque_fallback(false, false));
+        assert!(!opaque_fallback(false, true));
     }
 
     #[test]
@@ -8162,6 +8178,9 @@ struct App {
     /// `redraw` reporta e limpa no primeiro frame **daquela** janela
     /// especificamente (uma sessão pode abrir mais de uma).
     pending_resumed_metric: Option<(WindowId, Instant)>,
+    /// O aviso de janela que abriu opaca (`opaque_fallback`) já saiu neste
+    /// processo.
+    opaque_window_warned: bool,
     /// PRD-013/ADR-0052 §3: estado da sincronização com o remoto, por
     /// repositório -- mapa do **processo**, nunca por janela (duas
     /// janelas no mesmo repo fariam dois `fetch` concorrentes no mesmo
@@ -8570,6 +8589,7 @@ impl App {
             first_pty_output_reported: false,
             pending_first_frame_since: None,
             pending_resumed_metric: None,
+            opaque_window_warned: false,
             git_remotes: HashMap::new(),
             git_spinner_epoch: Instant::now(),
             pinned,
@@ -9960,6 +9980,21 @@ impl App {
             size.height,
             scale,
         );
+        // Pediu translucidez e a surface só compõe opaco (GL, ADR-0120):
+        // avisa uma vez por processo, na primeira janela que cair nisso.
+        if !self.opaque_window_warned
+            && opaque_fallback(
+                wants_transparent(&self.config),
+                window_surface.is_transparent(),
+            )
+        {
+            self.opaque_window_warned = true;
+            first_gpu_warnings.push((
+                Severity::Warning,
+                msg::notice::opaque_window::title(&self.catalog),
+                msg::notice::opaque_window::body(&self.catalog),
+            ));
+        }
 
         let font_size_px = self.effective_font_size_px();
         let line_height_px = font_size_px * self.config.terminal.font.line_height as f32;

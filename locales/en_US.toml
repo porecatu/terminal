@@ -866,6 +866,10 @@ title = "Could not delete the session"
 title = "No GPU acceleration"
 body = "No adapter with hardware acceleration was found; drawing in software (slower)."
 
+[notice.opaque_window]
+title = "Window transparency unavailable"
+body = "This graphics backend cannot make the window translucent, so it opened opaque. The opacity settings have no effect here."
+
 [notice.font_not_found]
 title = "Font family not found"
 body = "\"{family}\" is not installed; using a system monospace font."
