@@ -56,7 +56,13 @@ eula = false
 [package.metadata.deb]
 maintainer = "Porecatu contributors"
 copyright = "2026, Porecatu contributors"
-depends = "$auto"
+# `$auto` sees only what is linked (libc6): winit and wgpu load X11, xkbcommon,
+# Wayland, EGL and Vulkan by dlopen, so without these lines the package
+# installs on a minimal system and the app does not open. Required for X11 and
+# for a GPU backend; Wayland and the other backend are recommended (apt installs
+# them by default). Found on Linux by listing what the running process maps.
+depends = "$auto, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libegl1 | libvulkan1"
+recommends = "libvulkan1, libegl1, libwayland-client0, libwayland-cursor0, libwayland-egl1"
 section = "utils"
 priority = "optional"
 extended-description = """\
