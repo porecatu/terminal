@@ -13703,13 +13703,16 @@ impl App {
                     // Modos lidos agora, não do snapshot do último frame
                     // (que pode estar obsoleto -- ex.: o programa acabou
                     // de ligar DECCKM e ainda não houve redraw).
-                    input::handle_keyboard_input(
+                    let scrolled = input::handle_keyboard_input(
                         &runtime.terminal,
                         &runtime.terminal.modes(),
                         &key,
                         state.modifiers,
                         self.config.terminal.scrollback.scroll_on_input,
                     );
+                    if scrolled {
+                        state.window.request_redraw();
+                    }
                 }
             }
         }
@@ -14044,7 +14047,7 @@ impl App {
         {
             // RF-6.21: roda do mouse mira o painel **sob o cursor**, não o
             // focado -- é gesto de mouse, não de teclado (ADR-0008).
-            input::handle_mouse_wheel(
+            let scrolled = input::handle_mouse_wheel(
                 &runtime.terminal,
                 &runtime.terminal.modes(),
                 delta,
@@ -14053,6 +14056,9 @@ impl App {
                 self.config.terminal.scrollback.scroll_multiplier,
                 self.config.terminal.scrollback.alternate_scroll,
             );
+            if scrolled {
+                state.window.request_redraw();
+            }
         }
     }
 

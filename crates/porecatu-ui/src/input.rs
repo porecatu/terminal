@@ -91,15 +91,21 @@ fn named_term_key(named: NamedKey) -> Option<TermKey> {
 /// Ponto de entrada do teclado. Eventos de IME (`Ime::Preedit`/`Commit`)
 /// **não** passam por aqui -- vão direto pro terminal, sem consultar nada
 /// (ADR-0008); ver `window_event` em `lib.rs`.
+///
+/// Devolve `true` quando a vista do scrollback rolou: só o motor muda, nenhum
+/// byte chega do PTY e nenhum wakeup pede quadro, então quem chama pede o
+/// redesenho. Sem isso a rolagem só aparecia no próximo evento que
+/// redesenhasse (achado no Linux, X11).
+#[must_use = "a scrolled view needs a redraw"]
 pub fn handle_keyboard_input(
     terminal: &Terminal,
     modes: &TermModes,
     event: &KeyEvent,
     modifiers: Modifiers,
     scroll_on_input: bool,
-) {
+) -> bool {
     if event.state != ElementState::Pressed {
-        return; // sem key-up reporting no v1
+        return false; // sem key-up reporting no v1
     }
 
     // `[terminal.scrollback] scroll_on_input` (RF-10.13): digitar volta ao
@@ -111,6 +117,7 @@ pub fn handle_keyboard_input(
         if scroll_on_input {
             terminal.scroll(TermScroll::Bottom);
         }
+        scroll_on_input
     };
 
     // Passo 2: keybind de aplicação.
@@ -119,11 +126,11 @@ pub fn handle_keyboard_input(
             // Copiar/colar (ADR-0008 default Windows/Linux: Ctrl+Shift+C/V).
             Key::Character(s) if s.eq_ignore_ascii_case("c") => {
                 clipboard_copy(terminal);
-                return;
+                return false;
             }
             Key::Character(s) if s.eq_ignore_ascii_case("v") => {
                 clipboard_paste(terminal, modes);
-                return;
+                return false;
             }
             _ => {}
         }
@@ -137,13 +144,13 @@ pub fn handle_keyboard_input(
                 if !modes.alt_screen {
                     terminal.scroll(TermScroll::PageUp);
                 }
-                return;
+                return !modes.alt_screen;
             }
             Key::Named(NamedKey::PageDown) => {
                 if !modes.alt_screen {
                     terminal.scroll(TermScroll::PageDown);
                 }
-                return;
+                return !modes.alt_screen;
             }
             // RF-11.30: `scrollback.to_top`/`to_bottom` já tinham default
             // embutido e já entravam no mapa resolvido -- faltava só isto.
@@ -151,13 +158,13 @@ pub fn handle_keyboard_input(
                 if !modes.alt_screen {
                     terminal.scroll(TermScroll::Top);
                 }
-                return;
+                return !modes.alt_screen;
             }
             Key::Named(NamedKey::End) => {
                 if !modes.alt_screen {
                     terminal.scroll(TermScroll::Bottom);
                 }
-                return;
+                return !modes.alt_screen;
             }
             _ => {}
         }
@@ -167,16 +174,16 @@ pub fn handle_keyboard_input(
     if let Key::Named(named) = &event.logical_key
         && let Some(term_key) = named_term_key(*named)
     {
-        write(encode_key(term_key, modifiers, modes));
-        return;
+        return write(encode_key(term_key, modifiers, modes));
     }
 
     let character = match &event.logical_key {
         Key::Character(s) => s.chars().next(),
         _ => None,
     };
-    if let Some(bytes) = encode_character_key(character, event.text.as_deref(), modifiers) {
-        write(bytes);
+    match encode_character_key(character, event.text.as_deref(), modifiers) {
+        Some(bytes) => write(bytes),
+        None => false,
     }
 }
 
@@ -225,6 +232,10 @@ pub fn clipboard_paste(terminal: &Terminal, modes: &TermModes) {
 /// alternativa, sem scrollback -- vira setas quando `alternate_scroll`
 /// estiver ligado (RF-10.14); desligado, a roda não faz nada ali (não há
 /// scrollback pra rolar, e a tradução pra setas é o que ele desliga).
+///
+/// Devolve `true` quando rolou o scrollback, pelo mesmo motivo de
+/// [`handle_keyboard_input`]: quem chama pede o redesenho.
+#[must_use = "a scrolled view needs a redraw"]
 pub fn handle_mouse_wheel(
     terminal: &Terminal,
     modes: &TermModes,
@@ -233,7 +244,7 @@ pub fn handle_mouse_wheel(
     cell: CellPosition,
     scroll_multiplier: i32,
     alternate_scroll: bool,
-) {
+) -> bool {
     let notches = match delta {
         MouseScrollDelta::LineDelta(_, y) => y,
         // Trackpad: sem notch discreto: 20px lógicos por linha é uma
@@ -242,7 +253,7 @@ pub fn handle_mouse_wheel(
         MouseScrollDelta::PixelDelta(pos) => (pos.y / 20.0) as f32,
     };
     if notches == 0.0 {
-        return;
+        return false;
     }
     let lines = (notches.signum() as i32) * scroll_multiplier;
 
@@ -268,12 +279,12 @@ pub fn handle_mouse_wheel(
         if !bytes.is_empty() {
             terminal.write(bytes);
         }
-        return;
+        return false;
     }
 
     if modes.alt_screen {
         if !alternate_scroll {
-            return;
+            return false;
         }
         let key = if lines > 0 {
             TermKey::ArrowUp
@@ -285,8 +296,10 @@ pub fn handle_mouse_wheel(
             bytes.extend(encode_key(key, Modifiers::NONE, modes));
         }
         terminal.write(bytes);
+        false
     } else {
         terminal.scroll(TermScroll::Lines(lines));
+        true
     }
 }
 
