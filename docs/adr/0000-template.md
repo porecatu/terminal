@@ -16,7 +16,7 @@
 | [0010](0010-licenciamento.md) | Licenciamento sob GPL-3.0-or-later | Aceito |
 | [0011](0011-toolchain-rust.md) | Toolchain Rust pinada e política de versão | Aceito |
 | [0012](0012-identificacao-do-terminal.md) | Identificação do terminal: `TERM` e capacidades anunciadas | Aceito |
-| [0013](0013-mouse-selecao-e-clipboard.md) | Mouse, seleção e clipboard | Aceito · §Clipboard revisto por ADR-0115 (**parcial**: `clipboard.rs` também atende os campos de texto) |
+| [0013](0013-mouse-selecao-e-clipboard.md) | Mouse, seleção e clipboard | Aceito · §Clipboard revisto por ADR-0115 (**parcial**: `clipboard.rs` também atende os campos de texto) · risco Wayland revisto por ADR-0122 (**parcial**: feature `wayland-data-control`) |
 | [0014](0014-superficie-de-aviso-e-dialogo.md) | Superfície de aviso, diálogo e menu de contexto | Aceito · menu de contexto revisto por ADR-0070 (**parcial**: o menu de perfis, ancorado num botão) · diálogo e canais revistos por ADR-0075 (**parcial**: campo, caixa de marcar e linhas de dado; consumidores do SSH) |
 | [0015](0015-multiplas-janelas.md) | Múltiplas janelas no v1, em escopo mínimo | Aceito · "Escopo" Superseded by ADR-0059 (**parcial**: uma janela sem abas, a de configurações) · "Escopo" e "Refino do ADR-0007" revistos por ADR-0090 (**parcial**: abas e grupos mudam de janela; o endereço do wakeup deixa de ser fixo no spawn) |
 | [0016](0016-fontes-embutidas.md) | Fontes do design embutidas no binário | Superseded by ADR-0024 · "embutidas" revisto por ADR-0084 (**parcial**: a fonte de interface é a do sistema) |
@@ -123,6 +123,7 @@
 | [0119](0119-tamanho-da-fonte-da-barra-de-abas-segue-o-sistema.md) | Tamanho da fonte da barra de abas segue o sistema: rótulo da aba, nome do grupo e renomear com o tamanho padrão da fonte do sistema, não `[terminal.font] size` | Proposto — aval visual pendente |
 | [0120](0120-aceleracao-de-gpu-no-linux-display-handle-e-preferencia-de-energia.md) | Aceleração de GPU no Linux: display handle na `Instance` e preferência de energia baixa | Proposto — implementado; verificado ao vivo no Linux (X11, Intel Haswell) em instância de teste isolada; aval do dono pendente |
 | [0121](0121-arvore-de-processo-no-unix-pela-varredura.md) | Árvore de processo no Unix: contagem e encerramento pela varredura, a árvore antes da raiz | Aceito — verificado ao vivo no Linux (X11); macOS só por compilação |
+| [0122](0122-clipboard-no-wayland-pelo-data-control.md) | Clipboard no Wayland pelo protocolo data-control do `arboard` | Aceito — verificado ao vivo em sway aninhado; GNOME/KDE reais não |
 
 ## Convenção
 

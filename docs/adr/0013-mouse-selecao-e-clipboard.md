@@ -1,6 +1,6 @@
 # ADR-0013 — Mouse, seleção e clipboard
 
-**Status:** Aceito
+**Status:** Aceito · risco do caminho Wayland revisto por [ADR-0122](0122-clipboard-no-wayland-pelo-data-control.md) (**parcial**: feature `wayland-data-control`)
 **Data:** 2026-08-26
 **Relacionados:** ADR-0002, ADR-0008, ADR-0012, PRD-001, PRD-005
 
@@ -160,6 +160,9 @@ Descartada por segurança, e é a única alternativa deste ADR descartada por es
 | Risco | Probabilidade | Impacto | Mitigação |
 |---|---|---|---|
 | Caminho Wayland do `arboard` exigir handle do `winit` ou não funcionar | Média | Médio | Uso encapsulado num ponto; `copypasta` como plano B; verificar na F1, não na F6 |
+
+> **Revisto pelo [ADR-0122](0122-clipboard-no-wayland-pelo-data-control.md).** Verificado em 2026-12-01: sem a feature `wayland-data-control`, o `arboard` não tinha clipboard num Wayland sem Xwayland. A feature foi ligada e o clipboard funciona nativo nos compositores com data-control; o GNOME continua pelo Xwayland, e o `copypasta` segue como plano B para ele.
+
 | Encoding X10 quebrar acima de 223 colunas | Alta em terminal largo | Baixo | SGR 1006 é o preferido; X10 só quando o programa não negocia — e nesse caso o limite é do programa |
 | OSC 52 usado para escrever lixo no clipboard | Média | Baixo | Teto de tamanho no payload; chave para desligar |
 | Usuário ligar `osc52_read` sem entender o risco | Baixa | Alto | Comentário no arquivo de exemplo explica o vetor, não só a sintaxe |

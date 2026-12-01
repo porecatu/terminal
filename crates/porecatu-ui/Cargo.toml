@@ -18,7 +18,9 @@ workspace = true
 # Apache-2.0 (`accesskit_winit`), compatíveis com GPLv3.
 accesskit = "0.25"
 accesskit_winit = "0.34"
-arboard = "3"
+# `wayland-data-control`: the native Wayland clipboard where the compositor has
+# the data-control protocol; without it arboard falls back to X11 (ADR-0122).
+arboard = { version = "3", features = ["wayland-data-control"] }
 # Relógio da barra de status em tela cheia: hora local do sistema. Já está na
 # árvore (via `russh-util`, com `iana-time-zone`), então o `Cargo.lock` não
 # ganha pacote; só `clock`, sem as features padrão. MIT OR Apache-2.0,
