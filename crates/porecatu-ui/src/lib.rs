@@ -1602,6 +1602,11 @@ struct WindowState {
     /// app antes de a thread de observação matar a árvore do painel, e no
     /// Unix (sem Job Object) os processos destacados sobreviviam.
     closing: Vec<porecatu_term::ShutdownWait>,
+    /// RF-1.18: a tab was just opened and activated, and the track scrolls to
+    /// it on the next frame. `open_tab` has no `GpuContext` to measure the
+    /// track; `redraw` has. Without this a tab born next to an active tab at
+    /// the right edge of the view stayed out of it (found on Linux).
+    reveal_active_pending: bool,
     /// Estado corrente dos modificadores, mantido via `ModifiersChanged`
     /// -- o `KeyEvent` do `winit` não carrega isso junto.
     modifiers: Modifiers,
@@ -3017,6 +3022,7 @@ impl WindowState {
             workspace: Workspace::new(),
             panes: HashMap::new(),
             closing: Vec::new(),
+            reveal_active_pending: false,
             modifiers: Modifiers::NONE,
             cursor_position: (0.0, 0.0),
             mouse_button_down: None,
@@ -3659,6 +3665,9 @@ impl WindowState {
                 ws.append_ungrouped_tab_with(shell_name, cwd.clone(), activate)
             }),
         };
+        if activate {
+            self.reveal_active_pending = true;
+        }
         self.spawn_tab_runtime(
             tab_id,
             cwd,
@@ -4719,10 +4728,11 @@ impl WindowState {
     }
 
     /// `tab.new` e o item "Nova aba": [`Self::action_new_tab`] e, com a ativa
-    /// **fixada**, a trilha rola até a aba nova (ADR-0087 §6, RF-1.18) -- ela
-    /// nasce num *run* implícito no fim da trilha (`Workspace::append_tab`),
-    /// que pode estar fora da vista, ao contrário da aba que nasce ao lado da
-    /// ativa.
+    /// **fixada**, a trilha rola até a aba nova já agora (ADR-0087 §6,
+    /// RF-1.18) -- ela nasce num *run* implícito no fim da trilha
+    /// (`Workspace::append_tab`). Toda aba aberta e ativada também rola no
+    /// próximo quadro (`reveal_active_pending`): a que nasce ao lado de uma
+    /// ativa na borda direita da vista também fica fora dela.
     #[allow(clippy::too_many_arguments)]
     fn action_new_tab_revealing(
         &mut self,
@@ -16045,6 +16055,9 @@ impl App {
         // próximo.
         if state.window.is_minimized() == Some(true) {
             return;
+        }
+        if std::mem::take(&mut state.reveal_active_pending) {
+            state.ensure_active_tab_visible(gpu, &self.style);
         }
         let mut frame = Frame::new();
 
