@@ -274,7 +274,7 @@ Verificado só no Windows, em 2026-11-07, numa instância de debug isolada (`POR
 
 ## Descobertas na verificação ao vivo no Linux
 
-Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debian 13, i3, picom, Intel Haswell em GL) e num sway aninhado ([roadmap](roadmap.md#verificação-ao-vivo-no-linux)). Oito defeitos corrigidos; o resto é como testar sem se enganar.
+Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debian 13, i3, picom, Intel Haswell em GL) e num sway aninhado ([roadmap](roadmap.md#verificação-ao-vivo-no-linux)). Nove defeitos corrigidos; o resto é como testar sem se enganar.
 
 **Defeitos (todos invisíveis no Windows, por motivos diferentes)**
 
@@ -283,6 +283,7 @@ Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debia
 - **`setsid algo &` num shell interativo escapa de qualquer varredura.** O job em segundo plano já é líder de grupo, então o `setsid` faz fork e sai, e o processo nasce órfão (`PPID 1`). O `nohup … & disown`, não: continua filho do shell.
 - **`$auto` do `cargo-deb` só enxerga o que está ligado.** O `ldd` do binário mostra só `libc`, `libm` e `libgcc_s`; X11, xkbcommon, EGL, Vulkan e Wayland chegam por `dlopen`. A lista certa saiu do `/proc/<pid>/maps` do processo vivo, mapeada para pacote com `dpkg -S`.
 - **Sem a feature `wayland-data-control`, o `arboard` é só X11.** Num Wayland sem Xwayland, copiar e colar falham com "X11 server connection timed out" no stderr ([ADR-0122](adr/0122-clipboard-no-wayland-pelo-data-control.md)).
+- **A aba ativa sai da vista sem que ninguém role a trilha.** Além da aba nova, dois casos: a janela restaurada nasce no tamanho gravado e o gerenciador em mosaico (i3) a encolhe no primeiro `Resized`; e criar ou renomear grupo põe ou alarga a pílula antes da aba. No Windows a janela nasce no tamanho em que fica, e a barra cheia com grupo novo na borda direita é rara. `resize_to` e os gestos locais de grupo pedem a revelação no próximo quadro (`reveal_active_pending`); a ação remota não, pelo ADR-0111.
 - **O `winit` 0.30 não dá `app_id` no Wayland sem `with_name`.** No X11 ele usa o nome do executável como `WM_CLASS`, então o problema só aparece no Wayland (`swaymsg -t get_tree` mostra `app_id: null`).
 
 **Como testar no Linux sem se enganar**
@@ -296,6 +297,10 @@ Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debia
 - **Trocar o `HOME` da instância (para isolar `known_hosts`) exige `XAUTHORITY` apontando para o `~/.Xauthority` real**, senão o `XOpenDisplay` falha e o app entra em panic ao criar o event loop.
 - **D-Bus privado para o cofre:** `dbus-daemon --session --fork` mais `gnome-keyring-daemon --unlock --components=secrets` com uma senha (vazia não cria a coleção `login`). O keyring de teste cria o socket `$XDG_RUNTIME_DIR/keyring/control`; enquanto ele existir, outro bus que tente **ativar** `org.freedesktop.secrets` espera 25 s pelo timeout do `StartServiceByName`. Isso parece o app travado no cofre e não é. Para "sem Secret Service" de verdade, use um bus com config própria sem `<servicedir>`: o erro volta em milissegundos.
 - **`pgrep -f <padrão>` dentro de um `bash -c` casa com a própria linha de comando** e encerra o shell. Ache o PID pelo nome exato (`pgrep -x`) e confira o `DBUS_SESSION_BUS_ADDRESS` no `/proc/<pid>/environ`.
+- **`xdotool type` de caractere fora do mapa de teclas perde o caractere com IME (XIM) ligado.** O `xdotool` remapeia um keycode livre, manda a tecla e desfaz o mapeamento; com o ibus no meio, o evento volta ao cliente depois de desfeito e vira nada (`ç`, `ã` sumiam no Porecatu e, sem ibus, até no xterm). Para testar IME, mapeie o caractere num keycode vazio por toda a duração do teste (`xmodmap -e "keycode 248 = ccedilla atilde"`, e `keycode 248 =` no fim).
+- **O ibus de teste suja o home e o dconf.** Mesmo com `XDG_CONFIG_HOME` trocado ele cria `~/.cache/ibus`, e com a configuração padrão grava `/desktop/ibus/` no dconf do usuário. Limpe com `rm -rf ~/.cache/ibus ~/.config/ibus` e `dconf reset -f /desktop/ibus/`. O `ibus-anthy` não subiu nesta máquina (`ibus engine anthy` falha, "No global engine"), nem no xterm nem no GTK.
+- **A aba SSH só usa keyboard-interactive se o servidor não oferecer `password`** (`porecatu-ssh/src/auth.rs`). Para exercitá-lo, o `sshd` precisa de `PasswordAuthentication no` no `Match` do usuário de teste, além de `KbdInteractiveAuthentication yes`.
+- **O shell de uma aba restaurada vem do `profile` do painel (`auto:shell:/usr/bin/zsh`), não do `spawn_program`**, que é só o nome gravado. Sessão escrita à mão para testar o `.porecatu` em vários shells precisa do `profile`. E o zsh sem `~/.zshrc` abre o assistente de primeiro uso, que engole o script: aponte `ZDOTDIR` para uma pasta de teste.
 - **Socket Unix tem limite de 108 bytes no caminho:** o `ssh-agent -a` no scratchpad falha; use um caminho curto.
 - **AppImage sem FUSE avisa e sai** (o Debian 13 não traz `libfuse2`); `--appimage-extract-and-run` roda, e o processo real é **filho** do runtime: a janela pertence ao PID do filho, e a extração fica em `/tmp/appimage_extracted_*`.
 - **i3 não maximiza janela flutuante** (`_NET_WM_STATE_MAXIMIZED` é ignorado); o botão de maximizar não fazer nada ali é limitação do gerenciador.
