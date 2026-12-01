@@ -1629,8 +1629,9 @@ struct WindowState {
     /// app antes de a thread de observação matar a árvore do painel, e no
     /// Unix (sem Job Object) os processos destacados sobreviviam.
     closing: Vec<porecatu_term::ShutdownWait>,
-    /// RF-1.18: a tab was just opened and activated, and the track scrolls to
-    /// it on the next frame. `open_tab` has no `GpuContext` to measure the
+    /// RF-1.18: a tab was just opened and activated, or the window changed
+    /// size, and the track scrolls to the active tab on the next frame.
+    /// `open_tab` and `resize_to` have no `GpuContext` to measure the
     /// track; `redraw` has. Without this a tab born next to an active tab at
     /// the right edge of the view stayed out of it (found on Linux).
     reveal_active_pending: bool,
@@ -5772,6 +5773,9 @@ impl WindowState {
                     let group = editor.group;
                     let name = editor.name_buffer().to_string();
                     self.rename_group_now(group, name);
+                    // RF-1.18: a longer name widens the pill (see
+                    // `group.create`).
+                    self.reveal_active_pending = true;
                     self.group_editor = None;
                     GroupEditorOutcome::None
                 }
@@ -6852,6 +6856,10 @@ impl WindowState {
         let Some(group) = self.create_group(&ids, &name, color, Some(gpu), style) else {
             return;
         };
+        // RF-1.18: the new pill pushes the active tab right, out of view at
+        // the right edge of a full track (found on Linux). Local gesture
+        // only: the remote `new-group` leaves the desktop view alone.
+        self.reveal_active_pending = true;
         self.selection.clear();
         self.open_group_editor(group, EditorRegion::Name);
     }
@@ -7598,6 +7606,10 @@ impl WindowState {
         self.settle_frames = 1;
         self.logical_width = width as f32 / self.scale;
         self.logical_height = height as f32 / self.scale;
+        // RF-1.18: a narrower track can leave the active tab out of view. A
+        // restored window is born at its saved size and a tiling window
+        // manager shrinks it right away (found on Linux, i3).
+        self.reveal_active_pending = true;
         // ADR-0053 §5/RF-6.15: cada painel de cada aba recebe o par
         // (rows, cols) do retângulo dele, não um único par pra janela
         // inteira -- preserva as proporções e redimensiona o PTY de
