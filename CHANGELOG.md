@@ -14,9 +14,22 @@ primeiro release.
 > ([ADR-0044](docs/adr/0044-empacotamento-e-release.md)). Dívida de
 > verificação registrada por fase — ver [docs/roadmap.md](docs/roadmap.md).
 
-## [Não publicado]
+## [0.10.2] - 2026-12-01
+
+Linux de primeira classe (GPU, clipboard no X11 e no Wayland, janela com `app_id`, `.deb` com as bibliotecas certas, árvore de processos), botões de rolagem na barra de abas cheia, item "Renomear aba" no menu da aba, hover e clique padronizados nos botões e várias correções de rolagem da barra de abas e da busca. Substitui a 0.10.1, retirada.
 
 ### Adicionado
+
+- **Item "Renomear aba" no menu de contexto da aba.** Abre o renomear em linha
+  da aba clicada. Na aba fixada o item fica esmaecido, pois ela não tem rótulo
+  onde editar ([ADR-0087](docs/adr/0087-zona-de-abas-fixadas-na-barra.md) §6).
+  Texto nos cinco idiomas.
+
+- **Hover e clique padronizados nos botões** da tela de configurações e dos
+  diálogos da janela principal ([ADR-0081](docs/adr/0081-disparo-no-release-para-botoes-e-itens.md)):
+  hover na cor do estilo e, armado pelo press com o cursor ainda sobre o botão,
+  um passo de brilho acima. Os botões de ícone da tela de configurações viram um
+  só desenho e um só retângulo de 25×25.
 
 - **Botões de rolagem na barra de abas cheia**
   ([ADR-0118](docs/adr/0118-botoes-de-rolagem-da-barra-de-abas-cheia.md), revê o
@@ -60,7 +73,65 @@ primeiro release.
   empurrada para dentro pelo excesso, e o transbordo e a escala têm a folga da
   medição.
 
-## [0.10.1] - 2026-11-26
+- **Clipboard nativo no Wayland** ([ADR-0122](docs/adr/0122-clipboard-no-wayland-pelo-data-control.md)).
+  Num Wayland sem Xwayland, copiar e colar estavam mortos no terminal e nos
+  campos, porque o `arboard` era compilado só com X11. A feature
+  `wayland-data-control` dá o clipboard nativo nos compositores com o protocolo
+  data-control e cai no X11 onde ele falta (GNOME), como antes.
+
+- **`.deb` declara as bibliotecas que o app carrega por `dlopen`.** O
+  `depends = "$auto"` gerava só `libc6`, e num sistema mínimo o pacote
+  instalava mas o app não abria. Agora `Depends` traz o que o X11 exige e um
+  backend de GPU (`libegl1 | libvulkan1`), e `Recommends` o Wayland e o outro
+  backend.
+
+- **Janela com `app_id` e `WM_CLASS` `porecatu` no Linux.** No Wayland o
+  `app_id` saía vazio, e o compositor e a dock não associavam a janela ao
+  `porecatu.desktop`. O `.desktop` ganhou `StartupWMClass=porecatu`.
+
+- **Árvore de processos da aba fora do Windows**
+  ([ADR-0121](docs/adr/0121-arvore-de-processo-no-unix-pela-varredura.md)).
+  `process_count` devolvia sempre 1 e `kill_tree` não fazia nada: fechar uma
+  aba com jobs em segundo plano não pedia confirmação, e o processo de
+  `nohup … & disown` sobrevivia. Agora a varredura é a mesma do gerenciador de
+  tarefas, a árvore morre antes da raiz, e fechar a última aba espera a árvore
+  morrer.
+
+- **Gerenciador de tarefas no Linux não conta threads como processos.** O
+  `sysinfo` lista cada thread como processo, o que multiplicava CPU e memória
+  pelo número de threads (mais de 200% de CPU e dezenas de GB numa máquina de
+  16 GB).
+
+- **Rolar o scrollback por tecla ou roda pede redesenho.**
+  `Shift+PageUp`/`Home`/`End` e a roda do mouse só mudavam o motor, e a vista
+  só aparecia no próximo evento que redesenhasse.
+
+- **Busca leva a vista à primeira ocorrência ao digitar**
+  (PRD-011). Antes só `search.next` rolava, e a ocorrência fora da vista ficava
+  escondida com o contador mostrando 1/N.
+
+- **A aba ativa volta à vista da trilha** (RF-1.18) quando a aba nova nasce na
+  borda da vista, quando a janela restaurada é redimensionada (gerenciadores de
+  janela em mosaico) e quando um grupo é criado ou renomeado pelo gesto local.
+
+- **Painel restaurado com diretório sumido registra onde abriu** (RF-3.10). A
+  barra de status e a branch do Git mostravam o diretório apagado até chegar um
+  OSC 7, que sem integração de shell nunca chega.
+
+### Mudado
+
+- **Texto da barra de abas com o tamanho da fonte do sistema**
+  ([ADR-0119](docs/adr/0119-tamanho-da-fonte-da-barra-de-abas-segue-o-sistema.md), revê
+  o tamanho do [ADR-0065](docs/adr/0065-fonte-unica-para-terminal-e-chrome.md)).
+  Rótulo da aba, nome do grupo e campo de renomear deixam de seguir
+  `[terminal.font] size`: 12 px no Windows, 13 px no macOS e 13,33 px nas demais.
+
+- **Dependências:** `russh` 0.65.4 e `notify` 9.0.0.
+
+## [0.10.1] - 2026-11-26 [YANKED]
+
+> Tag e release retiradas em 2026-12-01; todo o conteúdo abaixo segue
+> publicado na [0.10.2](#0102---2026-12-01).
 
 Copiar, recortar e colar nos campos de texto, símbolos de fallback e Iosevka corrigidos, protocolo 0.7 do acesso remoto e a janela sem aba ativa com imagem de fundo e gerenciador. Substitui a 0.10.0, retirada.
 
@@ -154,7 +225,8 @@ Copiar, recortar e colar nos campos de texto, símbolos de fallback e Iosevka co
 ## [0.10.0] - 2026-11-18 [YANKED]
 
 > Tag e release retiradas em 2026-11-26; todo o conteúdo abaixo segue
-> publicado na [0.10.1](#0101---2026-11-26).
+> publicado na [0.10.1](#0101---2026-11-26-yanked), por sua vez incluída na
+> [0.10.2](#0102---2026-12-01).
 
 Acesso remoto: operar a sessão viva pelo celular, por um relay seu. Desligado por padrão. Substitui a 0.9.11, retirada.
 
@@ -218,7 +290,8 @@ Acesso remoto: operar a sessão viva pelo celular, por um relay seu. Desligado p
 
 > Tag e release retiradas em 2026-11-18; todo o conteúdo abaixo segue
 > publicado na [0.10.0](#0100---2026-11-18-yanked), por sua vez incluída na
-> [0.10.1](#0101---2026-11-26).
+> [0.10.1](#0101---2026-11-26-yanked) e, depois, na
+> [0.10.2](#0102---2026-12-01).
 
 Gerenciador de tarefas na janela (botão do app), com gráficos de CPU, memória e disco e a lista de processos. Substitui a 0.9.10, retirada.
 
@@ -277,8 +350,9 @@ Gerenciador de tarefas na janela (botão do app), com gráficos de CPU, memória
 
 > Tag e release retiradas em 2026-11-12; todo o conteúdo abaixo segue
 > publicado na [0.9.11](#0911---2026-11-12-yanked), por sua vez incluída na
-> [0.10.0](#0100---2026-11-18-yanked) e, depois, na
-> [0.10.1](#0101---2026-11-26).
+> [0.10.0](#0100---2026-11-18-yanked), na
+> [0.10.1](#0101---2026-11-26-yanked) e, depois, na
+> [0.10.2](#0102---2026-12-01).
 
 Abas e grupos que mudam de janela com o processo vivo (por arraste ou pelo popover "Mover para janela…") e restauração de sessão nomeada na janela atual. Substitui a 0.9.9, retirada.
 
@@ -336,7 +410,8 @@ Abas e grupos que mudam de janela com o processo vivo (por arraste ou pelo popov
 > Tag e release retiradas em 2026-11-07; todo o conteúdo abaixo segue
 > publicado na [0.9.10](#0910---2026-11-07-yanked), por sua vez incluída na
 > [0.9.11](#0911---2026-11-12-yanked) e, depois, na
-> [0.10.0](#0100---2026-11-18-yanked) e na [0.10.1](#0101---2026-11-26).
+> [0.10.0](#0100---2026-11-18-yanked), na [0.10.1](#0101---2026-11-26-yanked) e, depois,
+> na [0.10.2](#0102---2026-12-01).
 
 Abas fixadas (apps que abrem junto com o Porecatu), relógio do sistema na barra de status em tela cheia e botão de menu do app sem fundo nem borda.
 
