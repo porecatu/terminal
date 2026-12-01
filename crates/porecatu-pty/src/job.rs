@@ -119,6 +119,12 @@ impl ProcessGroup {
         Some(Self { root_pid })
     }
 
+    /// Test-only: a group rooted at an arbitrary PID, without spawning a PTY.
+    #[cfg(all(test, unix))]
+    pub(crate) fn for_root_pid(root_pid: u32) -> Self {
+        Self { root_pid }
+    }
+
     /// RF-3.10/ADR-0038: fallback de `cwd` quando a aba nunca recebeu OSC 7
     /// -- consulta **pontual** a este PID via `sysinfo`, nunca a lista
     /// inteira de processos da máquina. Chamado só na gravação da sessão
@@ -136,7 +142,9 @@ impl ProcessGroup {
         system.refresh_processes_specifics(
             sysinfo::ProcessesToUpdate::Some(&[pid]),
             false,
-            sysinfo::ProcessRefreshKind::nothing().with_cwd(sysinfo::UpdateKind::Always),
+            sysinfo::ProcessRefreshKind::nothing()
+                .with_cwd(sysinfo::UpdateKind::Always)
+                .without_tasks(),
         );
         system.process(pid)?.cwd().map(PathBuf::from)
     }
@@ -264,6 +272,13 @@ pub(crate) fn descendants_of(system: &sysinfo::System, root: sysinfo::Pid) -> Ve
     let mut children_of: std::collections::HashMap<sysinfo::Pid, Vec<sysinfo::Pid>> =
         std::collections::HashMap::new();
     for (pid, process) in system.processes() {
+        // On Linux `sysinfo` lists every thread as a process whose parent is
+        // the thread group leader, and whose RSS is the whole process's. A
+        // thread is not a process of the tab: counting it multiplies memory
+        // and CPU by the number of threads. `thread_kind` is `None` elsewhere.
+        if process.thread_kind().is_some() {
+            continue;
+        }
         if let Some(parent) = process.parent() {
             children_of.entry(parent).or_default().push(*pid);
         }
@@ -595,5 +610,82 @@ mod tests {
         }
 
         assert!(ProcessGroup::for_child(&NoPidChild).is_none());
+    }
+}
+
+/// Linux: `sysinfo` lists threads as processes (parent = thread group
+/// leader, RSS = whole process). They must never count as members.
+#[cfg(all(test, target_os = "linux"))]
+mod linux_thread_tests {
+    use super::*;
+    use crate::stats::{SampleRequest, Sampler, SamplerRequest};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Keeps `count` extra threads alive until dropped.
+    struct Threads {
+        stop: mpsc::Sender<()>,
+        joins: Vec<std::thread::JoinHandle<()>>,
+    }
+
+    fn spawn_threads(count: usize) -> Threads {
+        let (stop, rx) = mpsc::channel::<()>();
+        let rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
+        let joins = (0..count)
+            .map(|_| {
+                let rx = rx.clone();
+                std::thread::spawn(move || {
+                    let _ = rx.lock().map(|rx| rx.recv_timeout(Duration::from_secs(30)));
+                })
+            })
+            .collect();
+        Threads { stop, joins }
+    }
+
+    impl Drop for Threads {
+        fn drop(&mut self) {
+            for _ in &self.joins {
+                let _ = self.stop.send(());
+            }
+            for join in self.joins.drain(..) {
+                let _ = join.join();
+            }
+        }
+    }
+
+    #[test]
+    fn threads_are_not_descendants_even_when_listed_by_sysinfo() {
+        let _threads = spawn_threads(4);
+        let mut system = sysinfo::System::new().expect("system");
+        // The default kind includes tasks: threads show up as processes.
+        system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        let me = sysinfo::Pid::from_u32(std::process::id());
+        let thread_listed = system
+            .processes()
+            .values()
+            .any(|p| p.thread_kind().is_some());
+        assert!(thread_listed, "the premise: sysinfo lists threads");
+        assert!(descendants_of(&system, me).is_empty());
+    }
+
+    #[test]
+    fn a_sample_counts_a_multithreaded_process_once() {
+        let _threads = spawn_threads(8);
+        let me = std::process::id();
+        let (tx, rx) = mpsc::channel();
+        let sampler = Sampler::<u32>::spawn(move |result| {
+            let _ = tx.send(result);
+        })
+        .expect("sampler thread");
+        sampler
+            .send(SamplerRequest::Sample(SampleRequest {
+                seq: 1,
+                roots: vec![(0, ProcessGroup::for_root_pid(me))],
+            }))
+            .expect("send");
+        let result = rx.recv_timeout(Duration::from_secs(30)).expect("result");
+        let (_, stats) = &result.panes[0];
+        assert_eq!(stats.len(), 1, "only the process, never its threads");
+        assert_eq!(stats[0].pid, me);
     }
 }

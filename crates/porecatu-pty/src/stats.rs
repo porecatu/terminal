@@ -157,6 +157,16 @@ pub fn kill_detached(request: KillRequest) {
     drop(spawned);
 }
 
+/// Base refresh kind of every sampler scan: the process list only, **without
+/// tasks**. On Linux, `sysinfo` otherwise lists each thread as a process with
+/// the whole process's resident memory, so a tree's memory and CPU came out
+/// multiplied by its thread count (tens of GB on a 16 GB machine). Threads are
+/// not processes of the tab; the process's own `/proc/PID/stat` already sums
+/// its threads' CPU time. Reading `/proc/*/task` also made each scan costlier.
+fn process_list_kind() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing().without_tasks()
+}
+
 /// What the sampler remembers of a process between two samples: the
 /// accumulated CPU time (ms) and the instant of that reading.
 #[derive(Debug, Clone, Copy)]
@@ -203,11 +213,8 @@ impl SamplerState {
     /// readings of a process on Windows (its baseline starts at zero).
     fn sample<K>(&mut self, request: SampleRequest<K>) -> SampleResult<K> {
         let started = Instant::now();
-        self.system.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::nothing(),
-        );
+        self.system
+            .refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_kind());
 
         let mut seen: HashSet<u32> = HashSet::new();
         let mut member_pids: Vec<(K, Vec<u32>)> = Vec::with_capacity(request.roots.len());
@@ -228,7 +235,7 @@ impl SamplerState {
             self.system.refresh_processes_specifics(
                 ProcessesToUpdate::Some(&all),
                 true,
-                ProcessRefreshKind::nothing()
+                process_list_kind()
                     .with_cpu()
                     .with_memory()
                     .with_disk_usage(),
@@ -290,11 +297,8 @@ impl SamplerState {
     /// ADR-0093 §7: checks identity and kills, leaves first.
     fn kill(&mut self, request: &KillRequest) {
         // Process list only: parent and start time always come, CPU and disk don't.
-        self.system.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::nothing(),
-        );
+        self.system
+            .refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_kind());
         let pid = Pid::from_u32(request.pid);
         let current_start = self.system.process(pid).map(|p| p.start_time());
         let members = request.group.members(&self.system);
@@ -464,11 +468,7 @@ mod windows_tests {
 
     fn fresh_system() -> System {
         let mut system = System::new().expect("sysinfo");
-        system.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            ProcessRefreshKind::nothing(),
-        );
+        system.refresh_processes_specifics(ProcessesToUpdate::All, true, process_list_kind());
         system
     }
 
