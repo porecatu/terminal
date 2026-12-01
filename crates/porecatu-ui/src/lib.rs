@@ -16068,6 +16068,7 @@ impl App {
 
     fn redraw(&mut self, window_id: WindowId) {
         let font_size_px = self.effective_font_size_px();
+        let cell_height = self.cell_metrics.height;
         // ADR-0110: the open settings screen blocks this window (ADR-0064).
         let modal_blocked = modal_mask::terminal_windows_blocked(self.settings.is_some());
         let Some(gpu) = &mut self.gpu else {
@@ -16673,6 +16674,21 @@ impl App {
                 {
                     if search.step(&runtime.terminal) {
                         state.window.request_redraw();
+                    }
+                    // PRD-011: the first occurrence of a new search comes
+                    // into view by itself, as `search.next` does. This frame
+                    // was snapshotted before the scroll, so ask for another.
+                    if let Some(occurrence) = search.take_first_reveal() {
+                        let delta = search_bar::scroll_delta_to_reveal(
+                            occurrence.start.line,
+                            runtime.snapshot.scroll_offset,
+                            runtime.snapshot.rows,
+                            search_bar::reserved_rows(cell_height),
+                        );
+                        if delta != 0 {
+                            runtime.terminal.scroll(TermScroll::Lines(delta));
+                            state.window.request_redraw();
+                        }
                     }
                     let scroll_offset = runtime.snapshot.scroll_offset;
                     let rows = runtime.snapshot.rows;

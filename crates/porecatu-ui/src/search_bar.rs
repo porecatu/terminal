@@ -85,6 +85,10 @@ pub struct SearchBarState {
     error: Option<String>,
     job: Option<SearchJob>,
     active: usize,
+    /// The view already went to the active occurrence of this search, by
+    /// [`Self::take_first_reveal`] or by [`Self::advance`]. A new search
+    /// (`restart`) clears it.
+    revealed: bool,
 }
 
 impl SearchBarState {
@@ -102,6 +106,7 @@ impl SearchBarState {
             error: None,
             job: None,
             active: 0,
+            revealed: false,
         }
     }
 
@@ -156,6 +161,7 @@ impl SearchBarState {
                 self.error = None;
                 self.job = Some(job);
                 self.active = 0;
+                self.revealed = false;
             }
             Err(err) => {
                 self.error = Some(err.detail().to_owned());
@@ -195,7 +201,21 @@ impl SearchBarState {
         } else {
             (self.active + total - 1) % total
         };
+        self.revealed = true;
         Some(self.occurrences()[self.active])
+    }
+
+    /// PRD-011, scenario "encontrar um erro rolado para fora da vista": typing
+    /// takes the view to the first occurrence, not only `search.next`. The
+    /// active occurrence of a new search, once, as soon as the scan found it;
+    /// `None` after that, or after the user moved with `advance`.
+    pub fn take_first_reveal(&mut self) -> Option<Occurrence> {
+        if self.revealed {
+            return None;
+        }
+        let occurrence = *self.occurrences().get(self.active)?;
+        self.revealed = true;
+        Some(occurrence)
     }
 
     /// RF-11.6: o texto do contador, e se ele deve sair na cor de erro.
