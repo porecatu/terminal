@@ -1355,8 +1355,14 @@ mod tests {
         assert_eq!(m.cluster_ink_em("H", font), Some(ink));
     }
 
-    /// Família e glyph com que `ch` é desenhado na face mono default.
-    fn shaped_family(m: &mut TextMeasurer, ch: char) -> (String, u16) {
+    /// Se `ch` é desenhado por uma face **embutida** (as que entram por
+    /// `load_font_data`, `Source::Binary`) e o glyph usado, na face mono
+    /// default.
+    ///
+    /// A origem da face, não o nome da família: uma Iosevka Fixed completa
+    /// instalada no sistema tem o mesmo nome da embutida, e comparar nomes
+    /// fazia o resultado depender do que a máquina tem instalado.
+    fn shaped_by_embedded_face(m: &mut TextMeasurer, ch: char) -> (bool, u16) {
         let font = FontFace::Mono { bold: false };
         let (font_system, families) = m.font_system_and_families_mut();
         let mut buffer = Buffer::new(font_system, Metrics::new(SIZE, SIZE * 1.2));
@@ -1365,19 +1371,20 @@ mod tests {
         buffer.set_text(&ch.to_string(), &attrs, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system, false);
         let glyph = buffer.layout_runs().next().unwrap().glyphs[0].clone();
-        let family = font_system
+        let embedded = font_system
             .db()
             .face(glyph.font_id)
-            .and_then(|face| face.families.first().map(|(name, _)| name.clone()))
-            .unwrap_or_default();
-        (family, glyph.glyph_id)
+            .is_some_and(|face| matches!(face.source, fontdb::Source::Binary(_)));
+        (embedded, glyph.glyph_id)
     }
 
     /// ADR-0117: o recorte tira da Iosevka Fixed embutida os caracteres de
     /// largura dupla e os que ela desenha pequenos demais (`⚠`, `⏴⏵⏶⏷`),
     /// e mantém os vizinhos de bloco. Sem fonte do sistema que os cubra, o
     /// `cosmic-text` pode cair no `.notdef` da Iosevka (glyph 0) -- o que
-    /// não pode é desenhá-los com um glyph dela.
+    /// não pode é desenhá-los com um glyph dela. Vale com ou sem uma Iosevka
+    /// completa instalada no sistema: o que se confere é a face embutida
+    /// (pela origem), não o nome da família.
     #[test]
     fn the_embedded_face_leaves_wide_and_shrunken_symbols_to_the_fallback() {
         let mut m = TextMeasurer::new();
@@ -1385,9 +1392,9 @@ mod tests {
             '\u{26A0}', '\u{23F4}', '\u{23F5}', '\u{23F6}', '\u{23F7}', '\u{2705}', '\u{2B50}',
             '\u{26A1}', '\u{231B}', '\u{274C}', '\u{25FE}',
         ] {
-            let (family, glyph) = shaped_family(&mut m, ch);
+            let (embedded, glyph) = shaped_by_embedded_face(&mut m, ch);
             assert!(
-                family != DEFAULT_FAMILY || glyph == 0,
+                !embedded || glyph == 0,
                 "U+{:04X} ainda sai da Iosevka embutida",
                 ch as u32
             );
@@ -1396,10 +1403,10 @@ mod tests {
             '\u{25CF}', '\u{23FA}', '\u{273D}', '\u{2026}', '\u{2192}', '\u{2713}', '\u{25B6}',
             '\u{2800}',
         ] {
-            let (family, glyph) = shaped_family(&mut m, ch);
+            let (embedded, glyph) = shaped_by_embedded_face(&mut m, ch);
             assert!(
-                family == DEFAULT_FAMILY && glyph != 0,
-                "U+{:04X} saiu de {family}, não da Iosevka embutida",
+                embedded && glyph != 0,
+                "U+{:04X} não saiu da Iosevka embutida",
                 ch as u32
             );
         }
