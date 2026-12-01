@@ -272,6 +272,35 @@ Verificado só no Windows, em 2026-11-07, numa instância de debug isolada (`POR
 - **Sem aba ativa, o `redraw` não pintava a imagem da janela nem o gerenciador de tarefas.** Com toda aba dentro de grupo e todos os grupos colapsados, `Workspace::active_tab()` é `None` — de propósito: `collapse_group` nunca expande nada sozinho (ADR-0020 §3), e só a fixada ou o `close_tab` evitam o estado. O `App::redraw` empurrava a imagem da janela para `Layer::Grid`, pintava o gerenciador e fazia o `set_layer(Layer::Grid, …)` **dentro** do `if let Some(tab) = active_tab()` do painel. Sem aba, a camada `Grid` nunca era definida: a janela ficava só no `clear`, e o gerenciador, aberto pelo botão do app (que aparecia ligado), ficava invisível. O guard da checagem única não o fechava (`(None, n)` antes e depois não é mudança) e o teclado seguia engolido. **Lição:** o que não depende de aba (`box_rect`, imagem da janela, paleta, o gerenciador) fica **fora** do bloco da aba; só o laço de painéis, o cursor e a busca moram dentro. O chrome já se desenhava translúcido sobre a imagem, então o sintoma era a barra sobre um fundo liso.
 - **Como não repetir.** `redraw` precisa de GPU e não tem teste. A parte pura (o guard com `active_tab == None` e abas vivas) tem teste em `app_task_manager.rs`; o resto se confere ao vivo: colapsar todos os grupos com imagem de janela configurada e abrir o gerenciador.
 
+## Descobertas na verificação ao vivo no Linux
+
+Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debian 13, i3, picom, Intel Haswell em GL) e num sway aninhado ([roadmap](roadmap.md#verificação-ao-vivo-no-linux)). Oito defeitos corrigidos; o resto é como testar sem se enganar.
+
+**Defeitos (todos invisíveis no Windows, por motivos diferentes)**
+
+- **Mudança de vista sem byte do PTY não redesenha sozinha.** Rolar o scrollback (tecla ou roda), revelar a ocorrência da busca e rolar a trilha até a aba nova mudam o estado sem que chegue wakeup nenhum. Sem `request_redraw`, a tela só muda no próximo evento, e no Windows quase sempre há um (por isso ninguém viu). Para tirar a dúvida entre "não mudou" e "não redesenhou", mexa o mouse sobre a janela e capture de novo.
+- **No Unix, a árvore da aba tem de morrer antes da raiz.** O kernel reparenta o órfão no instante em que o pai morre, e a varredura a partir da raiz deixa de achá-lo ([ADR-0121](adr/0121-arvore-de-processo-no-unix-pela-varredura.md)). E a saída do app interrompe a thread de observação: no Windows o Job morre com o processo e cobre isso, no Unix nada cobre, por isso fechar a janela espera também os painéis já fechados.
+- **`setsid algo &` num shell interativo escapa de qualquer varredura.** O job em segundo plano já é líder de grupo, então o `setsid` faz fork e sai, e o processo nasce órfão (`PPID 1`). O `nohup … & disown`, não: continua filho do shell.
+- **`$auto` do `cargo-deb` só enxerga o que está ligado.** O `ldd` do binário mostra só `libc`, `libm` e `libgcc_s`; X11, xkbcommon, EGL, Vulkan e Wayland chegam por `dlopen`. A lista certa saiu do `/proc/<pid>/maps` do processo vivo, mapeada para pacote com `dpkg -S`.
+- **Sem a feature `wayland-data-control`, o `arboard` é só X11.** Num Wayland sem Xwayland, copiar e colar falham com "X11 server connection timed out" no stderr ([ADR-0122](adr/0122-clipboard-no-wayland-pelo-data-control.md)).
+- **O `winit` 0.30 não dá `app_id` no Wayland sem `with_name`.** No X11 ele usa o nome do executável como `WM_CLASS`, então o problema só aparece no Wayland (`swaymsg -t get_tree` mostra `app_id: null`).
+
+**Como testar no Linux sem se enganar**
+
+- **`xdotool click --window` e `xdotool key --window` usam `XSendEvent`**, e o evento sintético é ignorado pelo `winit` em parte dos casos (a roda não rolava nada). Clique, roda e teclas vão sem `--window`, por XTEST, depois de `windowactivate --sync`; só `mousemove --window` é seguro.
+- **Arrastar a própria janela exige coordenada de tela.** Com `mousemove --window`, cada passo é relativo à janela que já andou, e ela vai parar fora da tela.
+- **`xwd -id` captura só a parte da janela que está na tela.** Janela flutuante que passa da borda parece "cortada" sem estar; transparência e blur só aparecem capturando a região composta da raiz (`import -window root -crop`).
+- **Esta máquina é lenta.** `xdotool type` logo depois de um atalho com `Alt` pode chegar com o `Alt` ainda pressionado (letras viram meta no bash e somem). Atalho seguido de criação de aba pode perder teclas. Diálogo assíncrono pode levar mais de 3 s. Antes de chamar de defeito: esperar mais, repetir e procurar a causa no código.
+- **Primeiro arranque depois de alguns segundos parado leva ~1 s a mais** porque a GTX 770M está em `runtime_status=suspended` (autossuspensão de 5 s) e enumerar adaptadores a acorda; o `vulkaninfo` mede o mesmo (919 ms frio, 103 ms quente). É hardware, não o app. Para medir arranque, intercalar A/B e descartar o primeiro de cada lote.
+- **A escala do X11 aqui é 1,33, não 1,0.** Sem `Xft.dpi`, o `winit` calcula o dpi pelo tamanho físico do monitor (382 mm para 1920 px). Coordenadas de clique saem das capturas, não da geometria lógica do código.
+- **Trocar o `HOME` da instância (para isolar `known_hosts`) exige `XAUTHORITY` apontando para o `~/.Xauthority` real**, senão o `XOpenDisplay` falha e o app entra em panic ao criar o event loop.
+- **D-Bus privado para o cofre:** `dbus-daemon --session --fork` mais `gnome-keyring-daemon --unlock --components=secrets` com uma senha (vazia não cria a coleção `login`). O keyring de teste cria o socket `$XDG_RUNTIME_DIR/keyring/control`; enquanto ele existir, outro bus que tente **ativar** `org.freedesktop.secrets` espera 25 s pelo timeout do `StartServiceByName`. Isso parece o app travado no cofre e não é. Para "sem Secret Service" de verdade, use um bus com config própria sem `<servicedir>`: o erro volta em milissegundos.
+- **`pgrep -f <padrão>` dentro de um `bash -c` casa com a própria linha de comando** e encerra o shell. Ache o PID pelo nome exato (`pgrep -x`) e confira o `DBUS_SESSION_BUS_ADDRESS` no `/proc/<pid>/environ`.
+- **Socket Unix tem limite de 108 bytes no caminho:** o `ssh-agent -a` no scratchpad falha; use um caminho curto.
+- **AppImage sem FUSE avisa e sai** (o Debian 13 não traz `libfuse2`); `--appimage-extract-and-run` roda, e o processo real é **filho** do runtime: a janela pertence ao PID do filho, e a extração fica em `/tmp/appimage_extracted_*`.
+- **i3 não maximiza janela flutuante** (`_NET_WM_STATE_MAXIMIZED` é ignorado); o botão de maximizar não fazer nada ali é limitação do gerenciador.
+- **AT-SPI só mostra a árvore com `org.a11y.Status IsEnabled = true`**, que vale para a sessão inteira (outros apps também passam a publicar a árvore). Ligue só durante o teste e desligue depois.
+
 ## Apêndice A — Armadilhas conhecidas (texto completo)
 
 Anotadas aqui porque custam horas quando descobertas na marra:

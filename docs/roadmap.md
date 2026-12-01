@@ -27,6 +27,8 @@ O alvo visual está em [`docs/design/`](design/README.md). O mockup mostra o pro
 > `cargo run`**, por decisão registrada. O que cada uma não confirmou continua
 > escrito na seção dela, agora como dívida — não como tarefa que impede a
 > próxima fase. Risco aceito: regressão de gesto não aparece em CI.
+>
+> **Atualização de 2026-12-01 — Linux.** Passou a existir uma máquina Linux de desenvolvimento (Debian 13, X11 com i3 e picom, Intel Haswell em GL), e o v1 e os recursos fora de fase foram verificados ao vivo nela, com input sintético por XTEST, mais um sway aninhado para o Wayland. A frase acima vale agora só para o macOS. O que passou, o que foi corrigido e o que continua dívida no Linux está em [Verificação ao vivo no Linux](#verificação-ao-vivo-no-linux), no fim deste arquivo; as menções a "Linux é dívida" nas seções de cada fase ficam como histórico e são respondidas lá.
 
 ---
 
@@ -1510,3 +1512,44 @@ Relato do dono em 2026-11-26: com todas as abas em grupos e todos os grupos cola
 **Verificado em 2026-11-26** no Windows, no binário de debug, com config e sessão descartáveis (imagem de janela em degradê, um grupo): com o grupo colapsado a imagem cobre a janela inteira sob a barra de abas e a de status; o botão do app abre o gerenciador visível, com o botão aceso, e `Esc` o fecha de volta à janela só com a imagem; clicar o grupo o expande e o terminal volta.
 
 **Dívida:** aval visual do dono; DPI ≠ 100%, macOS e Linux; com a janela transparente ou o acrílico ligado, sem aba ativa.
+
+## Verificação ao vivo no Linux
+
+Feita em 2026-12-01, numa máquina Linux de desenvolvimento: Debian 13, X11 (Xorg, i3 e picom), Intel HD 4600 em GL pelo EGL (ADR-0120), GTX 770M em suspensão, 1920×1080 com escala 1,33 (o `winit` calcula 127 dpi pelo tamanho físico do monitor) e teclado `us intl`. Wayland num **sway 1.10.1 aninhado** no X11 (renderizador GLES2, sem Xwayland), o que é verificação **parcial**: não substitui uma sessão GNOME ou KDE. Instâncias de teste isoladas (`PORECATU_CONFIG`/`PORECATU_SESSION` de rascunho, binário de `--target-dir` separado, PID anotado, workspace próprio do i3), input sintético por XTEST (`xdotool`, nunca `--window` para clique e roda, ver [descobertas](descobertas.md#descobertas-na-verificação-ao-vivo-no-linux)), captura da janela ou da região composta da tela. A máquina é lenta: tudo que pareceu defeito foi confirmado no código ou repetido antes de virar correção.
+
+### Defeitos achados e corrigidos
+
+| Commit | Defeito | Onde aparecia |
+|---|---|---|
+| `f96f43c` | Fechar aba no Unix não matava a árvore e não confirmava com jobs em segundo plano ([ADR-0121](adr/0121-arvore-de-processo-no-unix-pela-varredura.md)); fechar a última aba saía do app antes de a thread de observação matar a árvore | Linux e macOS (a última aba, só no Unix: no Windows o Job morre com o processo) |
+| `f8c433b` | Rolar o scrollback por tecla ou roda não pedia quadro: a vista só mudava no próximo evento | todas as plataformas (no Windows outro evento mascarava) |
+| `d6b0481` | Aba nova ao lado de uma ativa na borda direita da vista nascia fora dela (RF-1.18) | todas |
+| `6a22c33` | Painel restaurado com diretório sumido abria no home, mas a barra de status e a branch mostravam o caminho que não existe | todas |
+| `cf0bc2e` | Digitar na busca não levava a vista à primeira ocorrência (cenário de aceite do PRD-011) | todas |
+| `3da1abe` | O `.deb` dependia só de `libc6`: X11, xkbcommon, EGL, Vulkan e Wayland, abertos por `dlopen`, não eram declarados | Linux, instalação mínima |
+| `d3b92ea` | Sem clipboard num Wayland sem Xwayland ([ADR-0122](adr/0122-clipboard-no-wayland-pelo-data-control.md)) | Wayland |
+| `d0aeea8` | Janela sem `app_id` no Wayland (sem ícone nem nome pela `.desktop`, sem como mirar numa regra do sway) | Wayland |
+
+### Verificado ao vivo
+
+- **F1 a F3:** vim, htop, fzf, less e man sem artefato; mouse dentro do htop, do vim e do fzf; roda no less, no vim e no fzf; `Shift`+arraste seleciona dentro do htop; resize com htop aberto; tecla morta (`us intl`: á, ã, ç); CPU parada 0,2–0,4%; última linha preservada ao sair com código ≠ 0; reordenar por arraste, tooltip, menu da aba e do grupo, `Ctrl`+clique, `group.create` (abre o editor, ADR-0023), colapso por clique e por `Ctrl+Shift+K`, rolagem da trilha pela roda e pelos botões (ADR-0118), `alt+1`; segunda janela; diálogo do RF-1.6 com jobs em segundo plano (depois do `f96f43c`); arrastar e redimensionar pela decoração própria com a janela flutuante no i3.
+- **Clipboard X11** no app real, nos dois sentidos, contra o `xclip`; o teste ignorado `copied_text_outlives_the_copy_call` passa.
+- **F5:** fallback de `cwd` até o `session.json` (bash sem OSC 7, gravado na saída); restauração (abas, ativa, `cwd`), `lazy_restore` (só a ativa sobe, rótulo esmaecido, foco sobe no `cwd` certo); sessão corrompida (`.corrupt` e aviso); diálogo de `cwd` ausente; convite à integração de shell (gatilho do fallback, "Copiar snippet" com o snippet bash funcionando e emitindo OSC 7, "Não mostrar de novo" persistido e respeitado depois de reiniciar); 20 abas interativas em 202–296 ms.
+- **F6:** busca (contagem, realce, `F3`/`Enter`, revelar ao digitar depois do `cf0bc2e`); OSC 8 (sublinhado com `Ctrl`, `Ctrl`+clique abre por `xdg-open`, `file://` revela a pasta, sem `Ctrl` nada); árvore de acessibilidade pelo AT-SPI (`pyatspi`): barra de abas, botões, barra de status e menu de contexto; fallback de GPU forçado (aviso "sem aceleração", threads `llvmpipe`) e GPU de verdade no caso normal; `.deb` gerado pelo `cargo-deb` 3.8.0 como no `release.yml`, extraído e rodado sem `PORECATU_LOCALES` (idiomas por `../share/porecatu/locales`); AppImage pelo `appimagetool` 1.9.1 (sem FUSE avisa e sai; com `--appimage-extract-and-run` roda e acha os idiomas).
+- **Métricas do PRD-000 nesta máquina** (lenta; só servem de comparação entre medições feitas nela): primeiro prompt em 180–260 ms quente e ~1 s quando a GTX 770M está suspensa (acordá-la custa ~800 ms a qualquer programa que enumere adaptadores; `vulkaninfo` mede o mesmo); CPU parada 0,2–0,4%; tecla até pixel com mediana de 15,3 ms (p90 16,7 ms); 20 abas em 202–296 ms.
+- **Fora de fase:** tela de configurações (`_NET_WM_WINDOW_TYPE_DIALOG`, flutua no i3; trocar o idioma pela tela grava pelo `toml_edit` e o hot reload aplica); campos de texto (`Ctrl+C`, `Shift+Insert`, menu de clique direito); perfis detectados pelo `/etc/shells`; painéis divididos e foco por `Alt`+setas; gerenciador de tarefas (árvore igual à do `ps`, CPU normalizada pela máquina do RF-24.9, "Encerrar processo"); imagem de fundo do terminal e acrílico; aviso de janela opaca no GL (ADR-0120); arraste de aba entre janelas e destacar no X11 (captura implícita do `winit` 0.30.13); escala 1,0, 1,33 e 2,0 (`WINIT_X11_SCALE_FACTOR`); btop com braille.
+- **SSH** contra o `sshd` local, com `HOME` e D-Bus próprios do teste: diálogo de host desconhecido com a impressão digital igual à do `ssh-keygen -lf`; `known_hosts` acrescentado com 0600 numa pasta 0700; chave sem passphrase, chave com passphrase (campo mascarado, "Lembrar" grava no Secret Service do gnome-keyring, reabrir não pergunta) e agente por `SSH_AUTH_SOCK`; dividir o painel reusa a mesma conexão TCP; htop remoto; queda da conexão e reconexão automática (tentativa 1 de 5 em 1 s, scrollback preservado). Sem Secret Service: "Lembrar" desabilitado com o motivo (RF-20.14) e o acesso remoto explica que o cofre falta (ADR-0106).
+- **Wayland (sway aninhado):** abre nativo e pela GPU; clipboard nos dois sentidos contra `wl-copy`/`wl-paste` (depois do `d3b92ea`); arraste entre janelas não atravessa e "Mover para janela…" move (ADR-0091 §8); `app_id` `porecatu` e a regra do guia faz a tela de configurações flutuar (depois do `d0aeea8`); aviso de janela opaca e acrílico como no X11.
+
+### ADR-0118, ADR-0119 e ADR-0120
+
+Os três não tinham seção neste arquivo. Botões de rolagem da trilha cheia (ADR-0118) e aceleração de GPU no Linux (ADR-0120) foram exercitados acima; o tamanho da fonte da barra de abas pelo sistema (ADR-0119) só aparece nas capturas, sem conferência de número. Os três seguem com **aval visual do dono pendente**; o ADR-0120 é o único que o pede explicitamente no Linux.
+
+### Dívida que continua no Linux
+
+- **Sessão Wayland real** (GNOME, KDE): o sway aninhado não cobre o clipboard pelo Xwayland do GNOME (sem data-control), a decoração do lado do servidor, nem o ícone pela `.desktop`.
+- **Instalar o `.deb` de verdade** (`dpkg -i`, entrada no menu, ícone, desinstalar): precisa de `sudo`, e ficou com o dono.
+- **Não exercitado nesta rodada:** sessões nomeadas e restaurar na janela atual, abas fixadas, `.porecatu`, segmento do Git e `pull`, editor de grupo (renomear e cor), 10 grupos, IME (ibus/fcitx), Orca falando (a árvore AT-SPI foi lida, a voz não), keyboard-interactive e senha no SSH (o `sshd` local tem `KbdInteractiveAuthentication no`; senha exigiria a do dono), segredo de SSH com D-Bus que demora (o atraso de 25–50 s observado era artefato do teste, ver descobertas).
+- **Sem hardware para isso:** vários monitores e DPI misto, teclado ABNT2 físico, Vulkan de hardware (a Haswell não tem; transparência da janela continua só por Vulkan), acesso remoto de ponta a ponta (relay real e app no celular).
+- **Aval visual do dono:** todos os pendentes das seções acima, agora também com capturas do Linux.
+
