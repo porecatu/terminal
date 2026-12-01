@@ -574,9 +574,11 @@ impl Terminal {
 }
 
 /// Confirmação pendente de [`Terminal::close`] de que o processo morreu.
-/// Aguardar é opcional -- o processo morre de qualquer jeito, quem não
-/// chama [`ShutdownWait::wait`] simplesmente não sabe quando isso
-/// aconteceu.
+/// Aguardar é opcional enquanto o app continua vivo -- o processo morre de
+/// qualquer jeito, quem não chama [`ShutdownWait::wait`] simplesmente não
+/// sabe quando isso aconteceu. **Na saída do app não é**: no Unix não há Job
+/// Object, e a árvore só morre pela thread de observação (ADR-0121), que o
+/// fim do processo interrompe. Quem fecha a última janela espera.
 pub struct ShutdownWait {
     killed: mpsc::Receiver<()>,
 }
@@ -585,6 +587,12 @@ impl ShutdownWait {
     /// Bloqueia até a confirmação chegar ou o timeout de segurança vencer.
     pub fn wait(self) {
         let _ = self.killed.recv_timeout(SHUTDOWN_TIMEOUT);
+    }
+
+    /// A confirmação já chegou (ou a thread de observação já acabou):
+    /// esperar por ela não serve mais para nada.
+    pub fn is_done(&self) -> bool {
+        !matches!(self.killed.try_recv(), Err(mpsc::TryRecvError::Empty))
     }
 }
 
@@ -1268,5 +1276,18 @@ mod tests {
         assert_eq!(*log.lock().unwrap(), ["kill", "finish Killed"]);
         assert!(killed_rx.try_recv().is_ok());
         assert!(events_rx.try_recv().is_err());
+    }
+    #[test]
+    fn a_shutdown_wait_is_done_once_confirmed_or_once_the_watcher_is_gone() {
+        let (killed_tx, killed) = mpsc::channel();
+        let pending = ShutdownWait { killed };
+        assert!(!pending.is_done(), "nothing confirmed yet");
+        killed_tx.send(()).unwrap();
+        assert!(pending.is_done(), "confirmed");
+
+        let (killed_tx, killed) = mpsc::channel::<()>();
+        let gone = ShutdownWait { killed };
+        drop(killed_tx);
+        assert!(gone.is_done(), "the watch thread ended without confirming");
     }
 }

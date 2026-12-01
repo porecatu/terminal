@@ -1,6 +1,6 @@
 # ADR-0033 — Encerramento robusto de árvore de processo (Windows)
 
-**Status:** Aceito · §3 revisto por [ADR-0093](0093-medicao-de-processos-do-gerenciador.md) (**parcial**: a varredura ganha uma terceira origem, a amostragem do gerenciador de tarefas; `descendants_of` nas três plataformas)
+**Status:** Aceito · §3 revisto por [ADR-0093](0093-medicao-de-processos-do-gerenciador.md) (**parcial**: a varredura ganha uma terceira origem, a amostragem do gerenciador de tarefas; `descendants_of` nas três plataformas) · Riscos (dívida Unix) revisto por [ADR-0121](0121-arvore-de-processo-no-unix-pela-varredura.md) (**parcial**: no Unix, contagem e encerramento pela varredura)
 **Data:** 2026-09-03
 **Relacionados:** [ADR-0004](0004-pty-cross-platform.md), [ADR-0007](0007-modelo-de-threading.md), [ADR-0017](0017-ciclo-de-vida-da-aba.md), [ADR-0034](0034-deteccao-de-processo-ativo-para-confirmacao.md)
 
@@ -243,3 +243,5 @@ aqui.
 | Processo naturalmente encerrado matar netos "detached" de propósito | Baixa, mas seria regressão real se acontecesse | Médio | `mem::forget` no caminho de saída natural evita as duas técnicas por igual — decisão consciente |
 | Um descendente sobreviver por ter uma cadeia com elo morto **e** nunca ter entrado no Job (o ponto cego que sobra depois de unir as duas técnicas) | Baixa (exige as duas falhas simultâneas: shell que não propaga E processo cujo pai intermediário já morreu) | Médio | Não coberto nesta entrega — registrar como dívida residual, não bloqueante para o caso relatado (`npm start`/servidor em primeiro plano, cadeia inteira viva) |
 | Dívida Unix: sem `setsid`/`killpg`, o mesmo bug persiste em Linux/macOS | Certa (não implementado) | Médio | `ProcessGroup::for_child` fora do Windows sempre devolve `None` — mesmo padrão de dívida assumida que outras verificações interativas do projeto já têm, sem ambiente disponível para verificar. A varredura por `sysinfo` já é multiplataforma; só falta o `for_child`/kill específico de Unix |
+
+> **Revisto pelo [ADR-0121](0121-arvore-de-processo-no-unix-pela-varredura.md) — dívida Unix paga.** Fora do Windows, `process_count` e `kill_tree` usam a varredura (`members`/`descendants_of`), sem `setsid`/`killpg`, que não alcançariam quem saiu do grupo de processos. No Unix, `kill_tree` roda antes de a raiz morrer, porque o órfão é reparentado na hora. Verificado ao vivo no Linux.

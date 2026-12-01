@@ -1596,6 +1596,12 @@ struct WindowState {
     /// uma aba removia o runtime que na prática era compartilhado com
     /// outra. Chave composta é o escopo de unicidade correto.
     panes: HashMap<(TabId, PaneId), PaneRuntime>,
+    /// ADR-0121: confirmações de encerramento dos painéis que esta janela já
+    /// fechou e que ainda não chegaram. Fechar a janela espera por elas junto
+    /// com as dos painéis vivos: sem isso, fechar a última aba encerrava o
+    /// app antes de a thread de observação matar a árvore do painel, e no
+    /// Unix (sem Job Object) os processos destacados sobreviviam.
+    closing: Vec<porecatu_term::ShutdownWait>,
     /// Estado corrente dos modificadores, mantido via `ModifiersChanged`
     /// -- o `KeyEvent` do `winit` não carrega isso junto.
     modifiers: Modifiers,
@@ -3010,6 +3016,7 @@ impl WindowState {
             logical_height: size.height as f32 / scale,
             workspace: Workspace::new(),
             panes: HashMap::new(),
+            closing: Vec::new(),
             modifiers: Modifiers::NONE,
             cursor_position: (0.0, 0.0),
             mouse_button_down: None,
@@ -4571,13 +4578,15 @@ impl WindowState {
         self.selection.remove_tab(id, &order);
         // ADR-0053 §10: fecha todos os painéis da aba, não só o focado --
         // capturado antes de `workspace.close_tab` desfazer a árvore.
+        let mut waits = Vec::new();
         if let Some(tab) = self.workspace.tab(id) {
             for pane in tab.panes().leaves_in_order() {
                 if let Some(runtime) = self.panes.remove(&(id, pane)) {
-                    let _ = runtime.terminal.close();
+                    waits.push(runtime.terminal.close());
                 }
             }
         }
+        self.track_closing(waits);
         self.touch_workspace(|ws| ws.close_tab(id));
         self.sync_window_title();
         self.workspace.active_tab().is_none()
@@ -4596,7 +4605,7 @@ impl WindowState {
         style: &TabBarStyle,
     ) {
         if let Some(runtime) = self.panes.remove(&(tab_id, pane_id)) {
-            let _ = runtime.terminal.close();
+            self.track_closing([runtime.terminal.close()]);
         }
         if let Some(tab) = self.workspace.tab_mut(tab_id) {
             tab.panes_mut().close(pane_id);
@@ -4610,6 +4619,15 @@ impl WindowState {
         self.resize_tab_panes(tab_id, cell_metrics, style);
         self.sync_window_title();
         self.mark_session_dirty();
+    }
+
+    /// Keeps the shutdown confirmations of closed panes until they arrive, so
+    /// that closing the window can wait for them (ADR-0121). The ones that
+    /// already arrived are dropped here: the list never outgrows the panes
+    /// still being torn down.
+    fn track_closing(&mut self, waits: impl IntoIterator<Item = porecatu_term::ShutdownWait>) {
+        self.closing.retain(|wait| !wait.is_done());
+        self.closing.extend(waits);
     }
 
     /// Sincroniza o título da janela do SO com o título da aba ativa
@@ -10094,10 +10112,12 @@ impl App {
         }
         self.release_pinned_icon_textures();
         self.pinned.forget_window(window_id);
+        // ADR-0121: the panes closed earlier are waited for too.
         let waits: Vec<_> = state
             .panes
             .into_values()
             .map(|runtime| runtime.terminal.close())
+            .chain(state.closing)
             .collect();
         for wait in waits {
             wait.wait();

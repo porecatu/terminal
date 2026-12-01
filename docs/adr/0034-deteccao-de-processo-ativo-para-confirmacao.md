@@ -1,6 +1,6 @@
 # ADR-0034 — Detecção de processo ativo para confirmação de fechamento
 
-**Status:** Aceito
+**Status:** Aceito · cobertura fora do Windows revista por [ADR-0121](0121-arvore-de-processo-no-unix-pela-varredura.md) (**parcial**: a contagem também vale no Unix)
 **Data:** 2026-09-03
 **Relacionados:** [ADR-0005](0005-persistencia-de-sessao.md), [ADR-0008](0008-teclas-e-roteamento-de-input.md), [ADR-0017](0017-ciclo-de-vida-da-aba.md), [ADR-0033](0033-job-object-encerramento-de-processo.md)
 **Supersedes:** [ADR-0017](0017-ciclo-de-vida-da-aba.md) (parcial — só a seção 3, "RF-1.6 usa o modo do terminal, não o processo", e a linha correspondente da tabela de consequências negativas)
@@ -189,6 +189,9 @@ usuário a apertar Enter sem ler. A config é o portão.
 - Fora do Windows, o sinal novo nunca dispara (`ProcessGroup` sempre
   `None`) — a cobertura adicional é Windows-only até a dívida Unix do
   [ADR-0033](0033-job-object-encerramento-de-processo.md) ser paga.
+
+  > **Revisto pelo [ADR-0121](0121-arvore-de-processo-no-unix-pela-varredura.md).** A dívida Unix foi paga: fora do Windows a contagem vem da varredura, e o sinal novo dispara também no Linux e no macOS.
+
 - Ainda não cobre: comando que já terminou mas cujo processo de saída
   não foi coletado (janela de milissegundos, irrelevante), e `ssh`
   parado num prompt remoto (o processo remoto não existe do lado local)

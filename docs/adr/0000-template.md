@@ -36,8 +36,8 @@
 | [0030](0030-escopo-do-hot-reload.md) | Escopo do hot reload | Aceito · classe A acrescida por ADR-0092 (**parcial**: `[session] restore_named_in_current_window`, a primeira classe A de `[session]`) |
 | [0031](0031-temas-nomeados.md) | Temas nomeados: escopo, merge e ciclo | Superseded by ADR-0067 (**parcial**: onde o tema mora, precedência, ordem do ciclo; "tema é só cor" e ciclar sem escrever continuam) |
 | [0032](0032-interface-do-v1-fechada.md) | A interface do v1 está fechada | Aceito |
-| [0033](0033-job-object-encerramento-de-processo.md) | Encerramento robusto de árvore de processo (Windows) | Aceito · §3 revisto por ADR-0093 (**parcial**: a varredura ganha a amostragem do gerenciador de tarefas; `descendants_of` nas três plataformas) |
-| [0034](0034-deteccao-de-processo-ativo-para-confirmacao.md) | Detecção de processo ativo para confirmação de fechamento | Aceito · "Decisão" revista por ADR-0071 (**parcial**: conexão SSH aberta também confirma) |
+| [0033](0033-job-object-encerramento-de-processo.md) | Encerramento robusto de árvore de processo (Windows) | Aceito · §3 revisto por ADR-0093 (**parcial**: a varredura ganha a amostragem do gerenciador de tarefas; `descendants_of` nas três plataformas) · Riscos (dívida Unix) revisto por ADR-0121 (**parcial**: contagem e encerramento pela varredura no Unix) |
+| [0034](0034-deteccao-de-processo-ativo-para-confirmacao.md) | Detecção de processo ativo para confirmação de fechamento | Aceito · "Decisão" revista por ADR-0071 (**parcial**: conexão SSH aberta também confirma) · cobertura fora do Windows revista por ADR-0121 (**parcial**) |
 | [0035](0035-selecao-de-texto-em-campo-de-nome.md) | Cursor navegável e seleção de texto no campo de nome | Aceito · §2 revisto por ADR-0115 (**parcial**: copiar, recortar e colar ganham teclas e menu) |
 | [0036](0036-formato-do-arquivo-de-sessao.md) | Formato do arquivo de sessão: DTO versionado em `porecatu-session` | Aceito · `TabV1` Superseded by ADR-0053 (**parcial**: campo novo, sem subir a versão) · §1 e §6 Superseded by ADR-0054 (**parcial**: dois campos opcionais e o diretório `sessions/`) · §3 revisto por ADR-0070 (**parcial**: `profile` por painel, sem subir a versão) · §3 revisto por ADR-0086 (**parcial**: fixadas fora da sessão, `active_pinned` opcional) |
 | [0037](0037-aba-nao-iniciada.md) | Aba não iniciada: o terceiro estado do ciclo de vida | Aceito · Superseded by ADR-0053 (**parcial**: só a granularidade) · §2 e §6 revistos por ADR-0075 (**parcial**: painel SSH conecta por gesto, nunca por foco nem por `lazy_restore = false`) |
@@ -122,6 +122,7 @@
 | [0118](0118-botoes-de-rolagem-da-barra-de-abas-cheia.md) | Botões de rolagem da barra de abas cheia: retangulares, de cima a baixo, com hover e clique | Proposto — implementado; verificado só por teste automatizado; aval visual do dono pendente · revisa ADR-0084 §1 (**parcial**) |
 | [0119](0119-tamanho-da-fonte-da-barra-de-abas-segue-o-sistema.md) | Tamanho da fonte da barra de abas segue o sistema: rótulo da aba, nome do grupo e renomear com o tamanho padrão da fonte do sistema, não `[terminal.font] size` | Proposto — aval visual pendente |
 | [0120](0120-aceleracao-de-gpu-no-linux-display-handle-e-preferencia-de-energia.md) | Aceleração de GPU no Linux: display handle na `Instance` e preferência de energia baixa | Proposto — implementado; verificado ao vivo no Linux (X11, Intel Haswell) em instância de teste isolada; aval do dono pendente |
+| [0121](0121-arvore-de-processo-no-unix-pela-varredura.md) | Árvore de processo no Unix: contagem e encerramento pela varredura, a árvore antes da raiz | Aceito — verificado ao vivo no Linux (X11); macOS só por compilação |
 
 ## Convenção
 

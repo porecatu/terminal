@@ -229,11 +229,11 @@ struct PtyInspect {
 }
 
 impl Inspect for PtyInspect {
-    /// `Idle` também quando o grupo não existe (sem `process_id()`, ou fora
-    /// do Windows) -- lado seguro do erro é não confirmar por um sinal que
+    /// `Idle` também quando o grupo não existe (sem `process_id()`) -- lado seguro do erro é não confirmar por um sinal que
     /// não se conseguiu ler; o modo do terminal continua cobrindo esse caso.
     /// A contagem em si é a união de duas fontes (Job + varredura por
-    /// `sysinfo`) -- ver `ProcessGroup::process_count` em `porecatu-pty`.
+    /// `sysinfo`; fora do Windows, só a varredura, ADR-0121) -- ver
+    /// `ProcessGroup::process_count` em `porecatu-pty`.
     fn liveness(&self) -> Liveness {
         if self
             .group
@@ -335,6 +335,13 @@ impl Backend for PtyBackend {
     }
 
     fn kill(&mut self) {
+        // Unix (ADR-0121): a árvore morre **antes** da raiz. Quando a raiz
+        // morre, o kernel reparenta os filhos na hora, e a varredura a partir
+        // dela não acharia mais ninguém.
+        #[cfg(not(windows))]
+        if let Some(group) = self.group.take() {
+            group.kill_tree();
+        }
         let _ = self.pty.kill();
         // ADR-0033: fechamento **pedido pelo usuário** -- mata a árvore
         // inteira. `kill_tree` fecha o handle do Job (mata na hora quem
@@ -369,10 +376,9 @@ impl Backend for PtyBackend {
             // desta, e o Job nunca fecha -- um processo que o shell tenha
             // deliberadamente destacado (`start /b algo & exit`) sobrevive,
             // como hoje. Fora do Windows `ProcessGroup` não carrega nada que
-            // precise de `Drop` ainda (dívida Unix do ADR-0033), então o
-            // clippy vê este `forget` como não-operação nessa plataforma --
-            // `allow` deliberado, para o dia em que a dívida for paga sem
-            // precisar lembrar de tirá-lo.
+            // precise de `Drop` (sem Job, ADR-0121), então o clippy vê este
+            // `forget` como não-operação nessa plataforma -- `allow`
+            // deliberado, para manter um caminho só nas duas.
             #[allow(clippy::forget_non_drop)]
             std::mem::forget(group);
         }

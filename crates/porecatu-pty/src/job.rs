@@ -36,12 +36,15 @@
 //! [`ProcessGroup::members`], usada pela contagem, pelo fechamento e pelo
 //! gerenciador (ADR-0093 §2).
 //!
-//! Fora do Windows, `for_child` guarda só o `root_pid` -- sem Job Object,
-//! `process_count`/`kill_tree` continuam degradados (`1`/no-op, dívida
-//! assumida, sem ambiente Unix disponível pra implementar `setsid`+
-//! `killpg`, mesmo padrão de outras verificações interativas registradas
-//! no CLAUDE.md). O PID em si já basta para [`ProcessGroup::cwd`]
-//! (ADR-0038), a única consulta que Linux/macOS precisam de verdade.
+//! Fora do Windows não há Job Object: `for_child` guarda só o `root_pid`, e
+//! `process_count`/`kill_tree` usam só a varredura (ADR-0121, que paga a
+//! dívida Unix do ADR-0033). A varredura cobre também quem saiu do grupo de
+//! processos do shell (`setsid`, `nohup … & disown`), que um `killpg` não
+//! alcançaria. O ponto cego é o mesmo do pwsh no Windows: um descendente
+//! cujo pai já morreu foi reparentado e não liga mais à raiz. Por isso, no
+//! Unix, `kill_tree` roda **antes** de a raiz morrer (`PtyBackend::kill`,
+//! em `porecatu-term`). O PID também serve a [`ProcessGroup::cwd`]
+//! (ADR-0038).
 //!
 //! **Não mora dentro de `PtyHandle`.** `PtyHandle` é vazado de propósito
 //! na saída natural do shell (`leak_pty`, em `porecatu-term`) pra não
@@ -110,9 +113,8 @@ impl ProcessGroup {
         Some(Arc::new(job))
     }
 
-    /// Sem Job Object fora do Windows -- só o `root_pid`, que é o que
-    /// [`Self::cwd`] precisa. `process_count`/`kill_tree` continuam
-    /// degradados (dívida assumida, ver a nota do módulo).
+    /// Sem Job Object fora do Windows -- só o `root_pid`: `process_count`,
+    /// `kill_tree` e [`Self::cwd`] partem dele pela varredura (ADR-0121).
     #[cfg(not(windows))]
     pub fn for_child(child: &dyn Child) -> Option<Self> {
         let root_pid = child.process_id()?;
@@ -173,7 +175,8 @@ impl ProcessGroup {
     /// consulta (é o que acontece com um `npm start`/servidor de longa
     /// duração em primeiro plano: shell, `cmd.exe` do `npm.cmd`, `node`
     /// do `npm-cli.js` e o `node` do servidor ficam vivos juntos).
-    #[cfg(windows)]
+    ///
+    /// Fora do Windows, sem Job, é só a varredura (ADR-0121).
     pub fn process_count(&self) -> usize {
         match refreshed_system() {
             Some(system) => self.members(&system).len(),
@@ -181,11 +184,6 @@ impl ProcessGroup {
             // a lista do Job -- degradação, não erro.
             None => self.base_members().len(),
         }
-    }
-
-    #[cfg(not(windows))]
-    pub fn process_count(&self) -> usize {
-        1
     }
 
     /// O PID do processo raiz do painel (o shell). O gerenciador de tarefas
@@ -249,11 +247,24 @@ impl ProcessGroup {
         }
     }
 
+    /// Unix (ADR-0121): mata os descendentes vivos, folhas primeiro, com
+    /// `SIGKILL`. A raiz fica de fora, como no Windows. Tem de rodar
+    /// **antes** de a raiz morrer: o órfão é reparentado na hora e a
+    /// varredura a partir da raiz deixa de achá-lo (`PtyBackend::kill`).
     #[cfg(not(windows))]
-    pub fn kill_tree(self) {}
+    pub fn kill_tree(self) {
+        let Some(system) = refreshed_system() else {
+            return;
+        };
+        let root = sysinfo::Pid::from_u32(self.root_pid);
+        for pid in descendants_of(&system, root).into_iter().rev() {
+            if let Some(process) = system.process(pid) {
+                let _ = process.kill();
+            }
+        }
+    }
 }
 
-#[cfg(windows)]
 fn refreshed_system() -> Option<sysinfo::System> {
     // `System::new` é falível desde o sysinfo 0.40.
     let mut system = sysinfo::System::new().ok()?;

@@ -38,6 +38,8 @@ Uma sessão sem nenhuma aba (RF-23.13) acrescenta nada e **não** fecha a aba pa
 
 Fora do Windows, `ProcessGroup::process_count()` vale sempre `1`, então só a tela alternativa e o relato de mouse protegem um processo em primeiro plano. É a mesma limitação do diálogo de fechar aba (ADR-0034): um `node server.js` solto num terminal comum, em Linux ou macOS, é visto como parado. Fica como dívida, junto com a do ADR-0034.
 
+> **Revisto pelo [ADR-0121](0121-arvore-de-processo-no-unix-pela-varredura.md).** A contagem passa a valer no Linux e no macOS, pela varredura. A limitação deixa de existir: um `node server.js` solto, ou um job em segundo plano, impede o fechamento do terminal parado nas três plataformas.
+
 ## Alternativas descartadas
 
 - **Fechar também a aba com shell encerrado.** Pode ter uma mensagem de erro que o usuário queria ler.
