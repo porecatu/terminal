@@ -206,6 +206,36 @@ pub(crate) fn profile_editor_window_attributes(
     )
 }
 
+/// ADR-0125: `child` (the settings screen, or the profile editor over it) is
+/// declared a modal dialog of `parent` -- `xdg_toplevel.set_parent` plus
+/// `xdg_dialog_v1.set_modal` on Wayland, `WM_TRANSIENT_FOR` plus
+/// `_NET_WM_STATE_MODAL` on X11, by the patched `winit`. A compositor that
+/// honors it (Mutter) gives the focus to the dialog whenever the parent would
+/// get it -- a click, alt-tab --, which the `winit` alone cannot do on Wayland
+/// (ADR-0124 §4). Called before the window is first shown. Windows has its
+/// owner window (ADR-0064), macOS nothing.
+pub(crate) fn set_modal_parent(child: &winit::window::Window, parent: &winit::window::Window) {
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "dragonfly",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        use winit::platform::modal::WindowExtModal;
+        child.set_modal_parent(parent);
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "dragonfly",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    )))]
+    let _ = (child, parent);
+}
+
 /// O que a tela e o editor têm em comum. `owned_buttons` são os botões que a
 /// janela possuída mantém no Windows, e no macOS (onde a decoração é nativa).
 fn child_window_attributes(
@@ -260,7 +290,8 @@ fn child_window_attributes(
     // No X11, a janela de configurações se declara diálogo
     // (`_NET_WM_WINDOW_TYPE_DIALOG`): gerenciador tiling (i3, bspwm...) a
     // deixa flutuar sobre a de terminal em vez de dividir a tela com ela.
-    // Em Wayland o atributo é ignorado -- o winit não expõe janela pai lá.
+    // Em Wayland o atributo é ignorado; a janela pai e a modalidade vêm de
+    // `set_modal_parent` (ADR-0125), nos dois.
     // Os mesmos sistemas em que o winit tem o módulo `platform::x11`.
     #[cfg(any(
         target_os = "linux",

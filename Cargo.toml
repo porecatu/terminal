@@ -11,6 +11,8 @@ members = [
     "crates/porecatu-session",
     "crates/porecatu-locale",
 ]
+# ADR-0125: the patched winit is a path dependency, not a member.
+exclude = ["vendor/winit"]
 
 [workspace.package]
 version = "0.10.2"
@@ -100,3 +102,10 @@ all = "warn"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
+
+# ADR-0125: winit 0.30.13 with one patch -- `platform::modal::WindowExtModal`,
+# a window declared modal dialog of another on X11 and Wayland (the settings
+# screen over the terminal windows). Upstream 0.30 has no parent window there.
+# Bumping winit means redoing the patch (see vendor/README.md).
+[patch.crates-io]
+winit = { path = "vendor/winit" }

@@ -80,6 +80,10 @@ def verificar_links() -> None:
     quebrados = []
     total = 0
     for arquivo in glob.glob("**/*.md", recursive=True):
+        # ADR-0125: o winit vendorizado traz a documentação de lá, com links
+        # para arquivos do repositório dele que o crate publicado não leva.
+        if arquivo.startswith("vendor" + os.sep):
+            continue
         base = os.path.dirname(arquivo) or "."
         for alvo in re.findall(r"\]\(([^)]+)\)", ler(arquivo)):
             if alvo.startswith(("http://", "https://", "mailto:", "#")):

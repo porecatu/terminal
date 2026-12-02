@@ -43,9 +43,13 @@ No Wayland o `focus_window` do `winit` 0.30.13 não faz nada (o protocolo só at
 
 A tela continua sem dono fora do Windows (o `winit` 0.30 não define `WM_TRANSIENT_FOR` no X11 nem `xdg_toplevel.set_parent` no Wayland): o gerenciador pode deixá-la atrás da janela de terminal.
 
+> **Revisão ([ADR-0125](0125-tela-de-configuracoes-como-dialogo-modal-no-linux.md)):** o dono reprovou o limite no GNOME físico — o clique e o `Alt+Tab` davam o foco à janela de terminal. A tela passa a ser diálogo modal da janela de origem (e o editor de perfil, da tela), por `xdg_toplevel.set_parent` + `xdg_dialog_v1.set_modal` no Wayland e `WM_TRANSIENT_FOR` + `_NET_WM_STATE_MODAL` no X11, num patch mínimo do `winit` vendorizado; o Mutter entrega o foco à modal. O portão e a máscara continuam.
+
 ## Alternativas consideradas
 
 ### Dona de verdade no X11 e no Wayland
+
+> **Revisão ([ADR-0125](0125-tela-de-configuracoes-como-dialogo-modal-no-linux.md)):** adotada, por patch do `winit` (sem crate novo e sem `unsafe`), não por fala do protocolo por fora.
 
 `WM_TRANSIENT_FOR` com `_NET_WM_STATE_MODAL` (X11) ou `xdg_toplevel.set_parent` (Wayland) deixariam o compositor manter a tela à frente da janela de terminal e, no GNOME, presa a ela. Nenhuma das duas está no `winit` 0.30: exigiria falar o protocolo por fora, com um crate novo (`x11rb` direto, ou `wayland-client` sobre o handle cru, que pede `unsafe`). Recusada por ora; volta quando o `winit` expuser a janela pai.
 

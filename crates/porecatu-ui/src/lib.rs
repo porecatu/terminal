@@ -11924,7 +11924,7 @@ impl App {
             &self.config,
             origin_window.map(|window| window.as_ref()),
         );
-        self.settings = self.create_settings_window(event_loop, attributes);
+        self.settings = self.create_settings_window(event_loop, attributes, origin);
         if self.settings.is_some() {
             self.set_terminal_windows_enabled(false);
             // ADR-0124: what a terminal window had in hand (a press, a drag, a
@@ -12009,6 +12009,7 @@ impl App {
         &mut self,
         event_loop: &ActiveEventLoop,
         attributes: WindowAttributes,
+        origin: WindowId,
     ) -> Option<SettingsWindow> {
         let gpu = self.gpu.as_mut()?;
         let window = match event_loop.create_window(attributes) {
@@ -12018,6 +12019,11 @@ impl App {
                 return None;
             }
         };
+        // ADR-0125: before it is first shown, the screen is declared a modal
+        // dialog of the window it came from (X11 and Wayland).
+        if let Some(state) = self.windows.get(&origin) {
+            settings::set_modal_parent(&window, &state.window);
+        }
         // ADR-0043 §1: o adaptador exige a janela ainda invisível -- criado
         // antes de `set_visible`, como em `create_window_with_attributes`.
         let access_adapter = accesskit_winit::Adapter::with_event_loop_proxy(
@@ -12109,6 +12115,11 @@ impl App {
                 return None;
             }
         };
+        // ADR-0125: the editor is a modal dialog of the settings screen, as
+        // the screen is of the terminal window (X11 and Wayland).
+        if let Some(settings) = &self.settings {
+            settings::set_modal_parent(&window, settings.window());
+        }
         // ADR-0043 §1: o adaptador exige a janela ainda invisível.
         let access_adapter = accesskit_winit::Adapter::with_event_loop_proxy(
             event_loop,
