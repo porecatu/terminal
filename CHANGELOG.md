@@ -16,6 +16,17 @@ primeiro release.
 
 ## [Não lançado]
 
+### Mudado
+
+- **Fonte da interface lida do sistema** ([ADR-0123](docs/adr/0123-fonte-de-interface-lida-do-sistema.md)).
+  O texto da barra de abas (rótulo, nome do grupo, renomear) tem o tamanho da
+  fonte de interface do sistema, não mais um valor fixo por plataforma: no
+  Windows, a fonte de mensagem vezes "Tamanho do texto"; no macOS, o tamanho da
+  fonte do sistema; no Linux, o do ambiente gráfico (GNOME, com "Texto grande"
+  no Wayland, KDE, XFCE, MATE ou o `settings.ini` do GTK). No Linux a família da
+  interface também passa a ser a do ambiente gráfico, e não mais sempre a
+  `sans-serif` do fontconfig.
+
 ### Corrigido
 
 - **Fonte do chrome no Linux** ([ADR-0084](docs/adr/0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md)).

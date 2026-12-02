@@ -1,6 +1,6 @@
 # ADR-0119 — Tamanho da fonte da barra de abas segue o sistema
 
-**Status:** Proposto — implementado; verificado só por teste automatizado (aval visual do dono pendente)
+**Status:** Superseded by [ADR-0123](0123-fonte-de-interface-lida-do-sistema.md) (o tamanho passou a ser lido do sistema; os valores da tabela abaixo ficaram como fallback)
 **Data:** 2026-11-27
 **Relacionados:** [ADR-0026](0026-chrome-unificado-em-iosevka-fixed.md), [ADR-0065](0065-fonte-unica-para-terminal-e-chrome.md) (**revisto**), [ADR-0084](0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md)
 **Supersedes:** ADR-0065 (parcial: o tamanho do texto da barra de abas)

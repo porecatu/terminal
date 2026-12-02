@@ -349,15 +349,16 @@ impl TextMeasurer {
             db.load_font_data(bytes.to_vec());
         }
         db.load_system_fonts();
-        // Fonte de interface do sistema (`FontFace::System`). Linux fica com
-        // a `sans-serif` do fontconfig, resolvida aqui porque a do `fontdb`
-        // pode nomear uma família que não está instalada (`system_font`).
+        // Fonte de interface do sistema (`FontFace::System`). No Linux, a do
+        // GNOME ou a `sans-serif` do fontconfig, resolvida aqui porque a do
+        // `fontdb` pode nomear uma família que não está instalada
+        // (`system_font`).
         #[cfg(target_os = "windows")]
         db.set_sans_serif_family("Segoe UI");
         #[cfg(target_os = "macos")]
         db.set_sans_serif_family("Helvetica Neue");
         #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
-        if let Some(family) = crate::system_font::fontconfig_sans_serif(&db) {
+        if let Some(family) = crate::system_font::interface_family(&db) {
             db.set_sans_serif_family(family);
         }
         let missing_mono_family = (!db

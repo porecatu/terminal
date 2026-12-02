@@ -33,5 +33,6 @@ pub use primitives::{
     Area, Color, FontFace, ImageId, Point, Polyline, Primitive, Quad, Rect, RoundedQuad,
     SansWeight, TextRun,
 };
+pub use system_font::{SYSTEM_UI_FONT_FALLBACK_PX, system_ui_font_size};
 pub use text_measurer::{FontFamilies, INK_SLACK_EM, InkBox, TextMeasurer};
 pub use window_surface::WindowSurface;

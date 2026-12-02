@@ -90,13 +90,22 @@ reiniciar) — o app assiste o arquivo e recarrega sozinho. Algumas mudanças
 mais para aparecer; nenhuma exige fechar e reabrir o app.
 
 `[terminal.font] family` e `size` valem só para o terminal. O texto da barra de
-abas — título da aba, nome do grupo e campo de renomear — tem o **tamanho padrão
-da fonte do sistema** (12px no Windows, 13px no macOS), que não muda com
-`[terminal.font] size` nem com o zoom ([ADR-0119](adr/0119-tamanho-da-fonte-da-barra-de-abas-segue-o-sistema.md)). A
-**família** da interface (abas, grupos, menus, popovers, diálogos, avisos,
-barra de status e telas de configurações) é a fonte de interface do sistema —
-Segoe UI no Windows, Helvetica Neue no macOS —, que não tem chave de
-configuração ([ADR-0084](adr/0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md)).
+abas — título da aba, nome do grupo e campo de renomear — tem o **tamanho da
+fonte de interface do sistema**, lido do sistema, que não muda com
+`[terminal.font] size` nem com o zoom: no Windows, a fonte de mensagem do
+sistema vezes "Tamanho do texto" (Acessibilidade); no macOS, o tamanho da fonte
+do sistema; no Linux, o tamanho da fonte de interface do ambiente gráfico
+(GNOME, com o fator de "Texto grande" no Wayland; KDE; XFCE; MATE; nos demais,
+o `gtk-font-name` do `settings.ini` do GTK). Se o sistema não disser, vale 12px
+no Windows, 13px no macOS e 13,33px (10pt) no Linux. A **família** da
+interface (abas, grupos, menus, popovers, diálogos, avisos, barra de status e
+telas de configurações) é a fonte de interface do sistema — Segoe UI no
+Windows, Helvetica Neue no macOS; no Linux, a fonte de interface do ambiente
+gráfico, das mesmas fontes acima (no GNOME, Ajustes, "Fonte da interface") e,
+sem ela, a `sans-serif` do fontconfig —, que não tem chave de configuração
+([ADR-0084](adr/0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md),
+[ADR-0123](adr/0123-fonte-de-interface-lida-do-sistema.md)). Trocar a fonte
+do sistema vale ao reabrir o Porecatu.
 As antigas `[appearance.tabs] font_family`/`font_size`,
 `[appearance.tabs.rename] font_size` e `[appearance.groups] label_font_size`
 não existem mais; se estiverem no seu arquivo, viram aviso de chave

@@ -26,3 +26,13 @@ unicode-script = "0.5"
 # (ADR-0010).
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
 fontconfig-parser = "=0.5.8"
+
+# Tamanho da fonte de interface do sistema (`src/system_font.rs`, ADR-0123).
+# Os dois já estão na árvore, nas mesmas versões: `winreg` pelo
+# `portable-pty`, `objc2-app-kit` pelo `arboard`. Licenças MIT e
+# Zlib/Apache-2.0/MIT, compatíveis com a GPLv3 (ADR-0010).
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "=0.10.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSFont", "objc2-core-foundation"] }

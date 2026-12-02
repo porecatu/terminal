@@ -52,6 +52,8 @@ Uma face nova, `FontFace::System { weight }` (em `porecatu-render`), pede ao `fo
 
 > **Correção factual (2026-12-01, verificação no GNOME).** "O padrão do `fontdb`/fontconfig" não eram a mesma coisa. O `fontdb` lê as regras `<alias>` do fontconfig e fica com o primeiro nome da **última** regra de `sans-serif`, instalado ou não; no Debian 13 é "FreeSans", ausente. Sem a família, o chrome não caía na "cadeia de fallback da plataforma" que a tabela de riscos previa, e sim na do **terminal** (`[terminal.font] fallback`, que vem primeiro): espaço e dígito saíam da Noto Color Emoji e o semibold numa serifada. A decisão não muda (no Linux, a `sans-serif` do fontconfig); o código passou a resolvê-la como o fontconfig resolve, pela primeira família instalada da ordem das regras (`porecatu-render/src/system_font.rs`), o mesmo resultado do `fc-match sans-serif`.
 
+> **Revisão ([ADR-0123](0123-fonte-de-interface-lida-do-sistema.md)):** no Linux, a família é a da fonte de interface do ambiente gráfico (GNOME, KDE, XFCE, MATE ou o `settings.ini` do GTK); a `sans-serif` do fontconfig fica para quando o ambiente não diz ou a família não está instalada.
+
 Usam a face do sistema: o rótulo da aba e o campo de renomear, o nome do grupo, a barra de status, as telas de configurações e de edição de perfil (`BODY_FONT`/`TITLE_FONT` de `settings::content`) e tudo o que o `overlay` pinta com `overlay::BODY_FONT`/`TITLE_FONT` — menus, popovers, tooltip, editor de grupo, diálogos e avisos — mais o contador de abas do popover de destino de grupo.
 
 Continuam em Iosevka: o terminal, badges de perfil, chips de atalho, o campo de senha mascarado e o campo da barra de busca (`search_bar::FIELD_FONT`). O `FontFace::Sans` segue sendo a Iosevka do chrome.

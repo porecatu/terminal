@@ -262,8 +262,9 @@ VALORES = [
     ("icon_button_padding_x", "tab_bar.rs", "icon_button_padding_x",
      "appearance.tabs.icon_button_padding_x",
      "`icon_button_padding_x` **4px de cada lado**"),
-    # ADR-0119: o tamanho da aba e da pílula é o da fonte do sistema
-    # (`SYSTEM_UI_FONT_SIZE`), sem chave no TOML; não há o que conferir aqui.
+    # ADR-0123: o tamanho da aba e da pílula é o da fonte do sistema, lido
+    # do sistema (`system_ui_font_size`), sem chave no TOML; não há o que
+    # conferir aqui.
     ("label_max_width", "tab_bar.rs", "pill_name_max_width",
      "appearance.groups.label_max_width", "**140px** (`pill_name_max_width`)"),
     ("wrapper_padding", "tab_bar.rs", "wrapper_padding",
