@@ -65,7 +65,7 @@
 | [0061](0061-imagem-de-fundo-do-terminal.md) | Imagem de fundo do terminal: `image` para decodificar, primitiva de imagem no render, alfa multiplicado | Aceito |
 | [0062](0062-imagem-de-fundo-da-janela.md) | Imagem de fundo da janela: cabeça da camada da grade, recorte por quadro e estado em dois slots | Aceito · §4 Superseded by ADR-0063 (**parcial**: sem furo até o desktop com imagem da janela) |
 | [0063](0063-imagem-da-janela-sem-furo-ate-o-desktop.md) | Imagem da janela sem furo até o desktop | Aceito |
-| [0064](0064-janela-de-configuracoes-modal.md) | Janela de configurações modal, possuída pela janela de terminal | Aceito · §4 revisto (no X11, tipo diálogo para flutuar em gerenciador tiling) · §2 revisto por ADR-0080 (**parcial**: modalidade encadeada do editor de perfil) |
+| [0064](0064-janela-de-configuracoes-modal.md) | Janela de configurações modal, possuída pela janela de terminal | Aceito · §4 revisto (no X11, tipo diálogo para flutuar em gerenciador tiling) · §2 revisto por ADR-0080 (**parcial**: modalidade encadeada do editor de perfil) · §4 revisto por ADR-0124 (**parcial**: modalidade lógica fora do Windows) |
 | [0065](0065-fonte-unica-para-terminal-e-chrome.md) | Fonte única para terminal e chrome: `[terminal.font]` vale para a barra de abas | Aceito · família revista por ADR-0084 (**parcial**: a barra de abas usa a fonte do sistema) · tamanho revisto por ADR-0119 (**parcial**: o da fonte do sistema, não `[terminal.font] size`) |
 | [0066](0066-estado-pressionado-dos-botoes-de-janela.md) | Estado pressionado dos botões de janela | Aceito · cores revistas por ADR-0067 (fundos translúcidos) |
 | [0067](0067-temas-em-arquivos-proprios.md) | Temas em arquivos próprios (`thm_*.toml`), cor só no tema, botões de janela translúcidos | Aceito |
@@ -111,7 +111,7 @@
 | [0107](0107-acoes-remotas-sobre-o-workspace.md) | Ações remotas sobre o workspace: o caminho do menu de contexto, alvo explícito, sem foco e sem diálogo no desktop | Aceito — implementado; verificado só por teste automatizado · §2 revisto pelo 0109 e restabelecido pelo 0111 |
 | [0108](0108-superficies-de-ui-do-acesso-remoto.md) | Superfícies de UI do acesso remoto: grupo nas configurações, QR em `Quad`s, diálogo de pareamento e botão de aparelhos conectados na zona fixa | Aceito — implementado; verificado só por teste automatizado; aval visual do dono pendente |
 | [0109](0109-o-celular-muda-a-aba-ativa-do-desktop.md) | O celular muda a aba ativa do desktop: ações com a ativação do gesto local e `activate-tab` | Superseded by ADR-0111 |
-| [0110](0110-mascara-de-modal-nas-janelas-bloqueadas.md) | Máscara de modal nas janelas bloqueadas: a cor do overlay do diálogo, com fade | Aceito — implementado; verificado só por teste automatizado; aval visual do dono pendente |
+| [0110](0110-mascara-de-modal-nas-janelas-bloqueadas.md) | Máscara de modal nas janelas bloqueadas: a cor do overlay do diálogo, com fade | Aceito — implementado; verificado só por teste automatizado; aval visual do dono pendente · §1 revisto por ADR-0124 (**parcial**: máscara nas janelas de terminal em toda plataforma) |
 | [0111](0111-o-celular-nao-muda-a-aba-ativa-do-desktop.md) | O celular não muda a aba ativa do desktop | Aceito — implementado; verificado só por teste automatizado |
 | [0112](0112-indicador-de-aba-vista-pelo-celular.md) | Indicador de aba vista pelo celular: o ícone de aparelho ao lado do "x" | Aceito — implementado; verificado só por teste automatizado; aval visual do dono pendente |
 | [0113](0113-restaurar-sessao-nomeada-pelo-celular.md) | Restaurar sessão nomeada pelo celular: a restauração do popover, sem foco, sem ativar e sem fechar | Aceito — implementado; verificado só por teste automatizado |
@@ -125,6 +125,7 @@
 | [0121](0121-arvore-de-processo-no-unix-pela-varredura.md) | Árvore de processo no Unix: contagem e encerramento pela varredura, a árvore antes da raiz | Aceito — verificado ao vivo no Linux (X11); macOS só por compilação |
 | [0122](0122-clipboard-no-wayland-pelo-data-control.md) | Clipboard no Wayland pelo protocolo data-control do `arboard` | Aceito — verificado ao vivo em sway aninhado; GNOME/KDE reais não |
 | [0123](0123-fonte-de-interface-lida-do-sistema.md) | Fonte de interface lida do sistema: tamanho da barra de abas lido do sistema em toda plataforma (registro no Windows, `NSFont` no macOS, ambiente gráfico no Linux) e família do ambiente gráfico no Linux | Aceito — verificado num GNOME 48 headless; Windows, macOS, GNOME físico e KDE real não · substitui ADR-0119 · revisa ADR-0084 §6 (**parcial**) |
+| [0124](0124-modalidade-logica-das-janelas-de-terminal.md) | Modalidade lógica das janelas de terminal fora do Windows: input e fechar descartados com a tela de configurações aberta, máscara em toda plataforma | Aceito — verificado num GNOME 48 headless (Wayland); X11 e macOS só por teste · revisa ADR-0064 §4 e ADR-0110 §1 (**parcial**) |
 
 ## Convenção
 

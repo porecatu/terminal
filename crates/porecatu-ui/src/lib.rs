@@ -95,6 +95,7 @@ mod status_bar;
 mod tab_bar;
 mod task_manager;
 mod terminal_menu;
+mod terminal_modal;
 mod text_field;
 mod titlebar;
 mod toggle;
@@ -11926,11 +11927,58 @@ impl App {
         self.settings = self.create_settings_window(event_loop, attributes);
         if self.settings.is_some() {
             self.set_terminal_windows_enabled(false);
+            // ADR-0124: what a terminal window had in hand (a press, a drag, a
+            // menu, a hover) is let go now -- the release it waits for will
+            // not get past the modal gate.
+            let ids: Vec<WindowId> = self.windows.keys().copied().collect();
+            for id in ids {
+                self.release_window_input(id);
+            }
             self.request_redraw_terminal_windows();
             // The paired devices are the host's list, kept by the process.
             self.push_remote_to_settings();
             // The screen may open on "Acesso remoto": the vault is asked now.
             self.service_settings_requests(event_loop);
+        }
+    }
+
+    /// What a terminal window drops when it stops getting input: the focus
+    /// loss, and the settings screen opening over it (ADR-0124). ADR-0019:
+    /// tooltip some ao perder foco a janela. Menus, editor de grupo e popover
+    /// de destino: mesma regra do ADR-0014/ADR-0023 ("perda de foco fecha").
+    fn release_window_input(&mut self, window_id: WindowId) {
+        let mut drag_cancelled = false;
+        if let Some(state) = self.windows.get_mut(&window_id) {
+            state.hover.dismiss();
+            state.close_all_popovers();
+            // Alt-tab com botão físico pressionado nunca gera o
+            // Released correspondente -- sem isto, o estado ficava
+            // preso até o próximo evento de mouse.
+            state.mouse_button_down = None;
+            state.pressed_window_button = None;
+            state.pressed_zone_button = None;
+            state.pressed_bar_button = None;
+            state.armed_overlay = None;
+            state.overlay_press_consumed = false;
+            // ADR-0091 §7, RF-22.16: the origin losing the focus cancels
+            // the drag of a tab or group -- the release may never come,
+            // and a drag alive with no button down is stuck state.
+            if matches!(
+                state.drag,
+                Drag::TabPressed { .. }
+                    | Drag::TabDragging { .. }
+                    | Drag::GroupPressed { .. }
+                    | Drag::GroupDragging { .. }
+            ) {
+                state.drag = Drag::Idle;
+                state.drag_block.clear();
+                state.window.set_cursor(CursorIcon::Default);
+                drag_cancelled = true;
+            }
+            state.window.request_redraw();
+        }
+        if drag_cancelled {
+            self.cancel_cross_drag();
         }
     }
 
@@ -13064,6 +13112,23 @@ impl ApplicationHandler<Wakeup> for App {
         if let Some(state) = self.windows.get_mut(&window_id) {
             state.access_adapter.process_event(&state.window, &event);
         }
+        // ADR-0124: the open settings screen blocks the terminal windows. On
+        // Windows the OS does it (ADR-0064 §2) and this is a no-op; elsewhere
+        // no keyboard, pointer or close event gets past here.
+        let logically_blocked = !cfg!(windows) && self.settings.is_some();
+        if let terminal_modal::Gate::Discard {
+            bring_modal_to_front,
+            cursor_left,
+        } = terminal_modal::gate(logically_blocked, &event)
+        {
+            if cursor_left && let Some(state) = self.windows.get_mut(&window_id) {
+                state.cursor_left();
+            }
+            if bring_modal_to_front && let Some(settings) = &self.settings {
+                settings.bring_modal_to_front();
+            }
+            return;
+        }
         // ADR-0105 section 2: any window event may have changed the workspace
         // (a tab, a group, a split, a title); the tree is rebuilt later, only
         // with a phone connected, and only if it really changed.
@@ -13145,43 +13210,10 @@ impl ApplicationHandler<Wakeup> for App {
                 }
             }
             WindowEvent::Focused(false) => {
-                // ADR-0019: tooltip some ao perder foco a janela. Menus,
-                // editor de grupo e popover de destino: mesma regra do
-                // ADR-0014/ADR-0023 ("perda de foco fecha").
-                let mut drag_cancelled = false;
                 if let Some(state) = self.windows.get_mut(&window_id) {
                     state.focused = false;
-                    state.hover.dismiss();
-                    state.close_all_popovers();
-                    // Alt-tab com botão físico pressionado nunca gera o
-                    // Released correspondente -- sem isto, o estado ficava
-                    // preso até o próximo evento de mouse.
-                    state.mouse_button_down = None;
-                    state.pressed_window_button = None;
-                    state.pressed_zone_button = None;
-                    state.pressed_bar_button = None;
-                    state.armed_overlay = None;
-                    state.overlay_press_consumed = false;
-                    // ADR-0091 §7, RF-22.16: the origin losing the focus cancels
-                    // the drag of a tab or group -- the release may never come,
-                    // and a drag alive with no button down is stuck state.
-                    if matches!(
-                        state.drag,
-                        Drag::TabPressed { .. }
-                            | Drag::TabDragging { .. }
-                            | Drag::GroupPressed { .. }
-                            | Drag::GroupDragging { .. }
-                    ) {
-                        state.drag = Drag::Idle;
-                        state.drag_block.clear();
-                        state.window.set_cursor(CursorIcon::Default);
-                        drag_cancelled = true;
-                    }
-                    state.window.request_redraw();
                 }
-                if drag_cancelled {
-                    self.cancel_cross_drag();
-                }
+                self.release_window_input(window_id);
             }
             WindowEvent::Focused(true) => {
                 if self.windows.contains_key(&window_id) {
@@ -13192,6 +13224,16 @@ impl ApplicationHandler<Wakeup> for App {
                     state.focused = true;
                     state.cursor_blink.reset(Instant::now());
                     state.window.request_redraw();
+                }
+                // ADR-0124: a blocked window that gains the focus (alt-tab, a
+                // click on its frame) hands it to the modal on top, the way a
+                // disabled window does on Windows. Where the `winit` cannot
+                // focus a window (Wayland) this does nothing, and the mask
+                // and the gate still hold.
+                if !cfg!(windows)
+                    && let Some(settings) = &self.settings
+                {
+                    settings.bring_modal_to_front();
                 }
             }
             WindowEvent::ModifiersChanged(modifiers) => {

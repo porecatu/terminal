@@ -293,8 +293,14 @@ quente de sempre. Editar o arquivo à mão continua sendo um caminho completo.
 A janela abre centrada sobre a janela de terminal de onde você a pediu, no
 grupo **Geral**. Existe no máximo uma: abrir de novo a traz para a frente,
 no mesmo grupo e com as alterações pendentes intactas. Ela não entra na
-sessão e não volta ao reabrir o app. Fechar a última janela de terminal
-fecha a tela junto, e, se houver alterações pendentes, pergunta antes.
+sessão e não volta ao reabrir o app.
+
+Ela é **modal**: enquanto está aberta, todas as janelas de terminal ficam
+escurecidas e não aceitam teclado, mouse nem o pedido de fechar (`Alt+F4`
+incluído) — feche a tela, ou o editor de perfil aberto sobre ela, antes.
+Clicar numa janela de terminal traz a tela para a frente no Windows, no X11
+e no macOS; no **Wayland** o compositor não deixa o app trocar o foco
+sozinho, e a tela volta pelo `Alt+Tab` ou pela visão geral.
 
 **Em gerenciador de janelas tiling** (i3, bspwm e afins): no **X11** a tela
 se declara janela de diálogo, então ela **flutua** sobre a janela de

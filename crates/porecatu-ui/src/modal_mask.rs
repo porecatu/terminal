@@ -126,11 +126,11 @@ pub(crate) fn fade_duration(config: &porecatu_config::Config) -> Duration {
     }
 }
 
-/// The terminal windows are blocked by the open settings screen (ADR-0064):
-/// only on Windows, where the OS disables them. Elsewhere they keep taking
-/// input, and a mask would say they do not.
+/// The terminal windows are blocked by the open settings screen: on Windows
+/// the OS disables them (ADR-0064 §2), elsewhere `terminal_modal::gate` drops
+/// their input (ADR-0124). Every platform, then.
 pub(crate) fn terminal_windows_blocked(settings_open: bool) -> bool {
-    cfg!(windows) && settings_open
+    settings_open
 }
 
 #[cfg(test)]
@@ -226,8 +226,8 @@ mod tests {
     }
 
     #[test]
-    fn only_windows_masks_the_terminal_windows() {
+    fn the_open_settings_screen_masks_the_terminal_windows() {
         assert!(!terminal_windows_blocked(false));
-        assert_eq!(terminal_windows_blocked(true), cfg!(windows));
+        assert!(terminal_windows_blocked(true));
     }
 }

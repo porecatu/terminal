@@ -18,6 +18,8 @@ Os diálogos dentro da janela ([ADR-0014](0014-superficie-de-aviso-e-dialogo.md)
 ### 1. Onde
 
 - **Janelas de terminal**, enquanto a tela de configurações está aberta — **só no Windows**, onde o `EnableWindow` do SO as bloqueia (ADR-0064 §2). Nas outras plataformas elas continuam recebendo input, e a máscara diria que não recebem; `modal_mask::terminal_windows_blocked` decide.
+> **Revisto pelo [ADR-0124](0124-modalidade-logica-das-janelas-de-terminal.md).** As janelas de terminal passam a ser bloqueadas em toda plataforma (logicamente fora do Windows), e a máscara as cobre em todas: `terminal_windows_blocked` deixa de exigir Windows.
+
 - **A tela de configurações**, enquanto o editor de perfil está aberto, em todas as plataformas: lá a modalidade é do SO no Windows e lógica nas outras (ADR-0080 §2), e em ambos os casos a tela não responde.
 - Os **diálogos dentro da janela** ficam como estão: já têm a máscara.
 

@@ -532,6 +532,17 @@ impl SettingsWindow {
         self.window.focus_window();
     }
 
+    /// ADR-0124: a blocked terminal window was clicked, asked to close or
+    /// gained the focus -- the modal on top comes to the front instead: the
+    /// profile editor when it is open (it blocks this screen too), else this
+    /// screen.
+    pub(crate) fn bring_modal_to_front(&self) {
+        match &self.profile_editor {
+            Some(editor) => editor.bring_to_front(),
+            None => self.bring_to_front(),
+        }
+    }
+
     /// Há alteração não gravada? É a pergunta que `App` faz antes de
     /// encerrar o processo (ADR-0059 §2). Um campo em edição com o texto
     /// mexido conta: é uma alteração que só falta confirmar.
