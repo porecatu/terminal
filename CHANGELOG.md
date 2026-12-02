@@ -14,6 +14,30 @@ primeiro release.
 > ([ADR-0044](docs/adr/0044-empacotamento-e-release.md)). Dívida de
 > verificação registrada por fase — ver [docs/roadmap.md](docs/roadmap.md).
 
+## [Não lançado]
+
+### Corrigido
+
+- **Fonte do chrome no Linux** ([ADR-0084](docs/adr/0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md)).
+  O texto da interface (abas, barra de status, menus, tela de configurações)
+  saía com espaços e dígitos enormes e os títulos numa fonte serifada. A
+  família `sans-serif` era resolvida pelo `fontdb`, que fica com a última regra
+  do fontconfig, e no Debian 13 ela nomeia uma fonte que não está instalada; o
+  texto caía então na cadeia de fallback do terminal, e espaço e dígito saíam
+  da Noto Color Emoji. Agora vale a primeira família instalada da ordem do
+  fontconfig, a mesma do `fc-match sans-serif`.
+
+- **Realce de hover preso num botão da barra** quando o cursor saía da janela
+  direto de cima dele (o "x" de fechar, encostado no canto) ou quando a janela
+  era minimizada. A janela agora esquece o cursor ao perdê-lo. Todas as
+  plataformas.
+
+- **Cursor vazado invisível** (RF-5.24, janela sem foco, e painel sem foco do
+  [ADR-0053](docs/adr/0053-paineis-divididos.md)). O contorno de um retângulo
+  de cantos retos nunca era pintado, e a espessura usada era a do cursor
+  `beam` (7 px), que enchia a célula. O contorno agora é o de 1 px da
+  especificação, por dentro da célula. Todas as plataformas.
+
 ## [0.10.2] - 2026-12-01
 
 Linux de primeira classe (GPU, clipboard no X11 e no Wayland, janela com `app_id`, `.deb` com as bibliotecas certas, árvore de processos), botões de rolagem na barra de abas cheia, item "Renomear aba" no menu da aba, hover e clique padronizados nos botões e várias correções de rolagem da barra de abas e da busca. Substitui a 0.10.1, retirada.
