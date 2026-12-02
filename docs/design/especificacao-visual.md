@@ -16,7 +16,7 @@ Registro dos valores de aparência do chrome. **O binário é a referência norm
 
 | Uso | Família | Pesos | Onde |
 |---|---|---|---|
-| Interface | **fonte do sistema** (`FontFace::System`: Segoe UI no Windows, Helvetica Neue no macOS, o padrão do `fontdb` no Linux) | 400, 600 | rótulos de aba e de grupo, menus, popovers, tooltip, diálogos, avisos, barra de status, configurações e edição de perfil |
+| Interface | **fonte do sistema** (`FontFace::System`: Segoe UI no Windows, Helvetica Neue no macOS, a `sans-serif` do fontconfig no Linux, a do `fc-match sans-serif`) | 400, 600 | rótulos de aba e de grupo, menus, popovers, tooltip, diálogos, avisos, barra de status, configurações e edição de perfil |
 | Monoespaçada | `Iosevka Fixed` | 400, 500 | conteúdo do terminal, badges, chips de tecla, campo da busca, campo de senha mascarado |
 | Ícones | `Lucide` | — | fechar, nova aba, chevrons dos seletores |
 

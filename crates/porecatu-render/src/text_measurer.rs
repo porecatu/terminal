@@ -349,12 +349,17 @@ impl TextMeasurer {
             db.load_font_data(bytes.to_vec());
         }
         db.load_system_fonts();
-        // Fonte de interface do sistema (`FontFace::System`). Linux fica no
-        // default do `fontdb`/fontconfig.
+        // Fonte de interface do sistema (`FontFace::System`). Linux fica com
+        // a `sans-serif` do fontconfig, resolvida aqui porque a do `fontdb`
+        // pode nomear uma família que não está instalada (`system_font`).
         #[cfg(target_os = "windows")]
         db.set_sans_serif_family("Segoe UI");
         #[cfg(target_os = "macos")]
         db.set_sans_serif_family("Helvetica Neue");
+        #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
+        if let Some(family) = crate::system_font::fontconfig_sans_serif(&db) {
+            db.set_sans_serif_family(family);
+        }
         let missing_mono_family = (!db
             .faces()
             .any(|face| face.families.iter().any(|(name, _)| *name == families.mono)))
@@ -1309,6 +1314,42 @@ mod tests {
             &families,
         );
         assert_eq!(sans.family, Family::Name(&families.sans));
+    }
+
+    /// No Linux a `sans-serif` vem do fontconfig (`system_font`): letras,
+    /// espaços e dígitos do chrome saem da mesma face, em todo peso. Com a
+    /// do `fontdb` ("FreeSans", ausente no Debian 13), espaço e dígito
+    /// caíam na Noto Color Emoji e o semibold numa serifada.
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
+    #[test]
+    fn the_system_face_draws_spaces_and_digits_with_the_letters_face() {
+        let mut m = TextMeasurer::new();
+        for weight in [
+            SansWeight::Regular,
+            SansWeight::Medium,
+            SansWeight::SemiBold,
+        ] {
+            let attrs = attrs_for(FontFace::System { weight }, &m.families);
+            let mut buffer = Buffer::new(&mut m.font_system, Metrics::new(14.0, 16.8));
+            buffer.set_text("Remote access 12", &attrs, Shaping::Advanced, None);
+            buffer.shape_until_scroll(&mut m.font_system, false);
+            let run = buffer.layout_runs().next().expect("uma linha");
+            let first = run.glyphs[0].font_id;
+            let faces: Vec<_> = run
+                .glyphs
+                .iter()
+                .map(|g| {
+                    m.font_system
+                        .db()
+                        .face(g.font_id)
+                        .map(|f| f.families[0].0.clone())
+                })
+                .collect();
+            assert!(
+                run.glyphs.iter().all(|g| g.font_id == first),
+                "{weight:?}: faces misturadas {faces:?}"
+            );
+        }
     }
 
     /// O centro da altura de versal fica dentro da linha de `1.2` em e abaixo

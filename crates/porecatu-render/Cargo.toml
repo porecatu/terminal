@@ -19,3 +19,10 @@ wgpu = "=30.0.1"
 # `cosmic-text`, então não puxa nada novo pra árvore. Licença MIT/Apache-2.0,
 # compatível com a GPLv3 (ADR-0010).
 unicode-script = "0.5"
+
+# A `sans-serif` do fontconfig, que o `fontdb` resolve errado
+# (`src/system_font.rs`). Já está na árvore pelo `fontdb` (feature
+# `fontconfig`), na mesma versão; licença MIT, compatível com a GPLv3
+# (ADR-0010).
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
+fontconfig-parser = "=0.5.8"

@@ -21,6 +21,7 @@ mod image;
 mod primitives;
 mod quad;
 mod segment;
+mod system_font;
 mod text;
 mod text_measurer;
 mod window_surface;
