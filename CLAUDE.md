@@ -213,6 +213,7 @@ Versão curta. Texto completo, com sintoma e custo, no [Apêndice A de docs/desc
 - **Fórmula de geometria nunca copiada** — copiada, diverge quando alguém mexe numa só.
 - **Device `wgpu` com `MemoryHints::MemoryUsage`**, nunca o default `Performance`: ele reserva blocos de 128+64 MB que GPU integrada cobra como RAM do processo (266 → 85 MB medidos).
 - **Primeiro present de surface recém-criada pode não chegar à tela** (janela preta): `settle_frames` redesenha mais um quadro.
+- **Todo present passa pelo `pre_present` de `WindowSurface::render`, com `Window::pre_present_notify`**: no Wayland, sem ele, o present de uma janela coberta espera um frame callback que o compositor não manda e congela o app inteiro (achado no GNOME). Janela nova que pinta usa o mesmo closure, colado ao present.
 - **Carga pesada no arranque atrasa o primeiro prompt** mesmo em thread: imagem de fundo só começa no primeiro byte do PTY. Medir arranque sempre em A/B intercalado, trocando a ordem entre lotes.
 
 Descobertas por fase (F1 a F6, pós-F6 e cada recurso fora de fase) vivem em [docs/descobertas.md](docs/descobertas.md), com os mesmos títulos que tinham aqui: citações em código e ADRs do tipo "CLAUDE.md, Descobertas na F2" se resolvem lá.

@@ -119,12 +119,21 @@ impl WindowSurface {
     /// `opacity` (0.0 a 1.0) é a opacidade da janela inteira; só vale em
     /// surface transparente ([`Self::is_transparent`]) e com `1.0` o frame
     /// vai direto à surface, como sempre foi.
+    ///
+    /// `pre_present` roda logo antes do present, e só se houver present
+    /// (o retorno antecipado de uma surface ocupada ou perdida não o chama).
+    /// É onde a janela avisa o `winit` (`Window::pre_present_notify`): no
+    /// Wayland ele passa a segurar o próximo `RedrawRequested` até o
+    /// compositor mandar o frame callback, e uma janela coberta deixa de
+    /// travar o processo num present que espera um callback que não vem
+    /// (descobertas, "present de janela coberta no Wayland").
     pub fn render(
         &mut self,
         gpu: &mut GpuContext,
         clear_color: Color,
         frame: &Frame,
         opacity: f32,
+        pre_present: impl FnOnce(),
     ) {
         let opacity = if self.is_transparent() {
             opacity.clamp(0.0, 1.0)
@@ -287,6 +296,7 @@ impl WindowSurface {
             offscreen.draw(&gpu.blit_shared, &mut pass);
         }
         gpu.queue.submit(Some(encoder.finish()));
+        pre_present();
         gpu.queue.present(frame_texture);
     }
 }

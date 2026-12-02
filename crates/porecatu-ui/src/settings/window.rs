@@ -3898,8 +3898,11 @@ impl SettingsWindow {
     /// Submete o quadro. O fundo de limpeza é o do painel, que é o que
     /// ocupa a maior parte da janela.
     pub(crate) fn render(&mut self, gpu: &mut GpuContext, pal: &ResolvedPalette, frame: &Frame) {
+        let window = &self.window;
         self.surface
-            .render(gpu, pal.settings_panel_background, frame, 1.0);
+            .render(gpu, pal.settings_panel_background, frame, 1.0, || {
+                window.pre_present_notify();
+            });
         if self.settle_frames > 0 {
             self.settle_frames -= 1;
             self.window.request_redraw();

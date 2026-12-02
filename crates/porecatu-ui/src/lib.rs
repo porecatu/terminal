@@ -17367,11 +17367,13 @@ impl App {
         // terminal (`style.terminal_frame_margin`): precisa de uma cor
         // diferente da do box para o quadro aparecer -- a mesma da barra de
         // abas, já que os dois formam o "quadro" do app.
+        let window = &state.window;
         state.window_surface.render(
             gpu,
             pal.bar_background,
             &frame,
             self.config.appearance.window.opacity.clamp(0.0, 1.0) as f32,
+            || window.pre_present_notify(),
         );
         if state.settle_frames > 0 {
             state.settle_frames -= 1;
