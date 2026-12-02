@@ -443,6 +443,12 @@ const GROUP_CREATE_REFLOW_DURATION: std::time::Duration = std::time::Duration::f
 /// `COLLAPSE_REFLOW_DURATION`, a third consumer of the animation clock).
 const PINNED_SLIDE_DURATION: std::time::Duration = std::time::Duration::from_millis(150);
 
+/// `cursor_position` de um cursor fora da janela ([`WindowState::cursor_left`]):
+/// longe de todo botão, aba e célula, então nenhum hover casa com ele. Fica
+/// na faixa da barra (`in_bar` só olha `y <` altura), o que tira a grade do
+/// caminho -- nada de sublinhado de link sob um cursor que não está lá.
+const CURSOR_OUTSIDE: (f64, f64) = (-1.0e6, -1.0e6);
+
 /// Estado do arraste na barra (espec §2.19/§2.19.1, RF-1.15/RF-1.16/
 /// RF-2.18/RF-2.19, F3 etapa 6). `TabPressed`/`GroupPressed` são o meio-
 /// caminho entre o clique que já ativou a aba (ou vai decidir colapso/
@@ -7385,6 +7391,24 @@ impl WindowState {
         }
     }
 
+    /// O cursor saiu da janela (`WindowEvent::CursorLeft`). O hover do
+    /// chrome é derivado de `cursor_position` a cada quadro, e sem isto ele
+    /// ficava no último botão sob o cursor: saindo de cima dele de uma vez
+    /// (o de fechar encosta no canto) ou minimizando a janela (achado ao vivo
+    /// no GNOME). Com botão apertado ou arraste em curso nada muda: o
+    /// arraste entre janelas segue o cursor fora da origem (ADR-0091).
+    fn cursor_left(&mut self) {
+        if self.mouse_button_down.is_some() || !matches!(self.drag, Drag::Idle) {
+            return;
+        }
+        self.cursor_position = CURSOR_OUTSIDE;
+        self.hover.dismiss();
+        if let Some(view) = self.task_manager.as_mut() {
+            view.hover = None;
+        }
+        self.window.request_redraw();
+    }
+
     /// `y` físico está dentro da faixa da barra de abas (topo da janela).
     fn in_bar(&self, physical_y: f64, style: &TabBarStyle) -> bool {
         physical_y < (bar_height(style) * self.scale) as f64
@@ -13196,6 +13220,11 @@ impl ApplicationHandler<Wakeup> for App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.dispatch_cursor_moved(window_id, position);
+            }
+            WindowEvent::CursorLeft { .. } => {
+                if let Some(state) = self.windows.get_mut(&window_id) {
+                    state.cursor_left();
+                }
             }
             WindowEvent::MouseInput {
                 state: pressed,
