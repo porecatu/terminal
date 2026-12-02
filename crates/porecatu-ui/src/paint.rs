@@ -50,8 +50,9 @@ pub struct CellMetrics {
 
 /// Cursor já resolvido por `lib.rs` -- cor (`[terminal.colors] cursor`, ou a
 /// cor do grupo da aba ativa se `follows_group_color`, RF-5.22 comentário),
-/// espessura de traço (`[terminal.cursor] width`, usada por beam/cursor-
-/// underline/contorno do bloco vazado -- **não** pelo sublinhado SGR, que
+/// espessura de traço (`[terminal.cursor] width`, usada por beam e
+/// cursor-underline -- **não** pelo contorno do vazado, que tem 1px fixo
+/// ([`HOLLOW_CURSOR_BORDER_WIDTH`]), nem pelo sublinhado SGR, que
 /// deriva a espessura do `font_size_px`) e se o formato bloco deve sair
 /// vazado (`unfocused_hollow`, RF-5.24: janela sem foco). `paint.rs` não
 /// conhece `Workspace` nem foco de janela -- por isso a decisão chega já
@@ -394,6 +395,12 @@ pub(crate) fn push_frame_background(
     }
 }
 
+/// Espessura do contorno do cursor vazado (RF-5.24, painel sem foco do
+/// ADR-0053): "preenchimento transparente e borda de 1px", espec §2.7.1.
+/// Não é `[terminal.cursor] width`, que é a largura do beam: com o default
+/// de 7 px, o contorno por dentro enchia a célula e o vazado saía cheio.
+const HOLLOW_CURSOR_BORDER_WIDTH: f32 = 1.0;
+
 /// Formato do cursor (`snapshot.cursor.shape`, RF-5.22/RF-5.25 -- DECSCUSR
 /// do programa já venceu o default da config dentro do motor, ver
 /// `porecatu-term::TermEngine`) sobre a célula `cell_rect`. `Hidden` nunca
@@ -423,7 +430,7 @@ fn cursor_primitive(shape: CursorShape, cursor: CursorAppearance, cell_rect: Rec
                 radius: 0.0,
                 color: TRANSPARENT,
                 border_color: cursor.color,
-                border_width: cursor.width,
+                border_width: HOLLOW_CURSOR_BORDER_WIDTH,
             })
         }
         CursorShape::Block | CursorShape::HollowBlock => Primitive::RoundedQuad(RoundedQuad {
@@ -431,7 +438,7 @@ fn cursor_primitive(shape: CursorShape, cursor: CursorAppearance, cell_rect: Rec
             radius: 0.0,
             color: TRANSPARENT,
             border_color: cursor.color,
-            border_width: cursor.width,
+            border_width: HOLLOW_CURSOR_BORDER_WIDTH,
         }),
         CursorShape::Beam => Primitive::Quad(Quad {
             rect: Rect {
@@ -2114,7 +2121,8 @@ mod tests {
         );
         match out.last() {
             Some(Primitive::RoundedQuad(q)) => {
-                assert_eq!(q.border_width, 7.0);
+                // 1px da espec §2.7.1, não a `width` do beam (7).
+                assert_eq!(q.border_width, HOLLOW_CURSOR_BORDER_WIDTH);
                 assert_eq!(q.color, TRANSPARENT);
             }
             other => panic!("esperava RoundedQuad vazado, veio {other:?}"),

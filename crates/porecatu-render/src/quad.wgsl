@@ -57,42 +57,43 @@ fn vs_main(vert: VertexInput, inst: InstanceInput) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var fill_alpha: f32;
-    var border_frac = 0.0;
+    // Cobertura do mesmo retângulo encolhido de `border_width` (só com borda).
+    var inner_alpha = 0.0;
 
     if in.radius <= 0.0 {
         fill_alpha = box_coverage(in.local_pos, in.half_size);
         if in.border_width > 0.0 {
-            let outer_cov = box_coverage(in.local_pos, in.half_size + vec2<f32>(in.border_width, in.border_width));
-            border_frac = clamp(outer_cov - fill_alpha, 0.0, 1.0);
+            let inset = vec2<f32>(in.border_width, in.border_width);
+            inner_alpha = box_coverage(in.local_pos, in.half_size - inset);
         }
     } else {
         let dist = sdf_rounded_box(in.local_pos, in.half_size, in.radius);
         let aa = edge_aa(dist);
         fill_alpha = edge_coverage(dist, aa);
         if in.border_width > 0.0 {
-            // A borda é o anel de `border_width` por dentro do contorno: o que
-            // está dentro do retângulo e fora do mesmo retângulo encolhido.
-            // (`border_alpha - fill_alpha` dava sempre <= 0 -- a área
-            // encolhida é a menor --, então a borda nunca era pintada.)
-            let inner_alpha = edge_coverage(dist + in.border_width, aa);
-            // Premultiplicado: miolo na cor de preenchimento, anel na cor da
-            // borda **sobre** o preenchimento. Borda transparente deixa o
-            // preenchimento como está, em vez de abrir um anel vazio.
-            let fill_p = vec4<f32>(in.color.rgb * in.color.a, in.color.a);
-            let border_p = vec4<f32>(in.border_color.rgb * in.border_color.a, in.border_color.a);
-            let ring_p = border_p + fill_p * (1.0 - in.border_color.a);
-            let ring_cov = clamp(fill_alpha - inner_alpha, 0.0, 1.0);
-            return fill_p * clamp(inner_alpha, 0.0, 1.0) + ring_p * ring_cov;
+            inner_alpha = edge_coverage(dist + in.border_width, aa);
         }
     }
 
-    var color = in.color;
     if in.border_width > 0.0 {
-        color = mix(in.color, in.border_color, border_frac);
+        // A borda é o anel de `border_width` por dentro do contorno, reto ou
+        // arredondado: o que está dentro do retângulo e fora do mesmo
+        // retângulo encolhido. (O arredondado tirava `fill_alpha` de uma área
+        // menor e o reto media um anel por fora do quad, onde nenhum
+        // fragmento roda: nos dois a borda nunca era pintada, e o cursor
+        // vazado do RF-5.24, reto e de fundo transparente, sumia.)
+        // Premultiplicado: miolo na cor de preenchimento, anel na cor da
+        // borda **sobre** o preenchimento. Borda transparente deixa o
+        // preenchimento como está, em vez de abrir um anel vazio.
+        let fill_p = vec4<f32>(in.color.rgb * in.color.a, in.color.a);
+        let border_p = vec4<f32>(in.border_color.rgb * in.border_color.a, in.border_color.a);
+        let ring_p = border_p + fill_p * (1.0 - in.border_color.a);
+        let ring_cov = clamp(fill_alpha - inner_alpha, 0.0, 1.0);
+        return fill_p * clamp(inner_alpha, 0.0, 1.0) + ring_p * ring_cov;
     }
 
-    let alpha = color.a * fill_alpha;
-    return vec4<f32>(color.rgb * alpha, alpha);
+    let alpha = in.color.a * fill_alpha;
+    return vec4<f32>(in.color.rgb * alpha, alpha);
 }
 
 // Primeira metade de um `Primitive::Backdrop` arredondado (ver `QuadMode` em

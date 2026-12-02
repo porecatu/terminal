@@ -865,4 +865,45 @@ mod gpu_tests {
             pixels.at(9, 4)
         );
     }
+
+    /// A borda de um quad é o anel de `border_width` por dentro do contorno,
+    /// reto ou arredondado, e com preenchimento transparente o miolo fica
+    /// vazio. É o cursor vazado do RF-5.24 (`radius: 0.0`): o ramo reto media
+    /// o anel por fora do quad, onde nenhum fragmento roda, e ele sumia.
+    #[test]
+    fn a_bordered_quad_paints_its_ring_inside_the_edge_straight_or_rounded() {
+        use crate::primitives::RoundedQuad;
+        let Some(gpu) = Harness::new() else {
+            return;
+        };
+        for radius in [0.0, 3.0] {
+            let ring = Primitive::RoundedQuad(RoundedQuad {
+                rect: Rect {
+                    x: 2.0,
+                    y: 2.0,
+                    width: 12.0,
+                    height: 12.0,
+                },
+                radius,
+                color: Color::TRANSPARENT,
+                border_color: Color::WHITE,
+                border_width: 2.0,
+            });
+            let pixels = gpu.render(&[ring], 16, 16, 1.0);
+            for (x, y) in [(2, 8), (3, 8), (13, 8), (8, 2), (8, 13)] {
+                assert!(
+                    close(pixels.at(x, y), WHITE, 2),
+                    "raio {radius}: anel em ({x},{y}) = {:?}",
+                    pixels.at(x, y)
+                );
+            }
+            for (x, y) in [(1, 8), (14, 8), (8, 1), (4, 8), (8, 8)] {
+                assert!(
+                    close(pixels.at(x, y), BLACK, 2),
+                    "raio {radius}: fora do anel em ({x},{y}) = {:?}",
+                    pixels.at(x, y)
+                );
+            }
+        }
+    }
 }
