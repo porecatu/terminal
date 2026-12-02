@@ -3678,6 +3678,7 @@ dependencies = [
  "qrcode",
  "tempfile",
  "winit",
+ "x11rb",
  "zeroize",
 ]
 

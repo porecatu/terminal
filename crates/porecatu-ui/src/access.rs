@@ -597,20 +597,25 @@ pub(crate) fn build_tree(
     root_children.push(SETTINGS_BUTTON_ID);
 
     if !is_mac {
-        nodes.push((
-            WINDOW_MINIMIZE_ID,
-            leaf(Role::Button, msg::access::window_minimize(catalog)),
-        ));
-        nodes.push((
-            WINDOW_MAXIMIZE_ID,
-            leaf(Role::Button, msg::access::window_maximize(catalog)),
-        ));
+        // ADR-0126: num gerenciador de mosaico só o de fechar está na barra.
+        if tab_bar::window_button_is_shown(style, tab_bar::WindowButtonHit::Minimize) {
+            nodes.push((
+                WINDOW_MINIMIZE_ID,
+                leaf(Role::Button, msg::access::window_minimize(catalog)),
+            ));
+            root_children.push(WINDOW_MINIMIZE_ID);
+        }
+        if tab_bar::window_button_is_shown(style, tab_bar::WindowButtonHit::MaximizeRestore) {
+            nodes.push((
+                WINDOW_MAXIMIZE_ID,
+                leaf(Role::Button, msg::access::window_maximize(catalog)),
+            ));
+            root_children.push(WINDOW_MAXIMIZE_ID);
+        }
         nodes.push((
             WINDOW_CLOSE_ID,
             leaf(Role::Button, msg::access::window_close(catalog)),
         ));
-        root_children.push(WINDOW_MINIMIZE_ID);
-        root_children.push(WINDOW_MAXIMIZE_ID);
         root_children.push(WINDOW_CLOSE_ID);
     }
 
@@ -1440,17 +1445,28 @@ pub(crate) fn build_settings_tree(
     // Onde a decoração é do sistema (macOS) não há cabeçalho nosso e, com
     // ele, não há botão de janela nosso.
     if layout.header.is_some() {
-        for (id, label) in [
+        // ADR-0126: num gerenciador de mosaico só o de fechar está no cabeçalho.
+        let close_only = crate::tiling_wm::is_tiling();
+        for (id, label, is_close) in [
             (
                 SETTINGS_WINDOW_MINIMIZE_ID,
                 msg::access::window_minimize(catalog),
+                false,
             ),
             (
                 SETTINGS_WINDOW_MAXIMIZE_ID,
                 msg::access::window_maximize(catalog),
+                false,
             ),
-            (SETTINGS_WINDOW_CLOSE_ID, msg::access::window_close(catalog)),
+            (
+                SETTINGS_WINDOW_CLOSE_ID,
+                msg::access::window_close(catalog),
+                true,
+            ),
         ] {
+            if close_only && !is_close {
+                continue;
+            }
             nodes.push((id, leaf(Role::Button, label)));
             root_children.push(id);
         }

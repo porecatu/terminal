@@ -97,6 +97,7 @@ mod task_manager;
 mod terminal_menu;
 mod terminal_modal;
 mod text_field;
+mod tiling_wm;
 mod titlebar;
 mod toggle;
 mod tooltip;

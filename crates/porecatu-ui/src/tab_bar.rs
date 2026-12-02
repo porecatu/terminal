@@ -244,6 +244,10 @@ pub struct TabBarStyle {
     pub overflow_scroll_step: f32,
     /// `[appearance.window_controls] button_width` -- ADR-0027.
     pub window_button_width: f32,
+    /// Só o botão de fechar fica na barra: o gerenciador de janelas é de
+    /// mosaico (i3, sway...) e minimizar e maximizar não têm o que fazer ali.
+    /// Sem chave no TOML -- vem da sessão (`tiling_wm`, ADR-0126).
+    pub window_buttons_close_only: bool,
     /// `[appearance.window_controls] gap` -- entre o botão de configurações
     /// e a zona de botões de janela, e também entre os botões de sessões e
     /// configurações (ADR-0083).
@@ -362,6 +366,7 @@ impl TabBarStyle {
         pill_caret_size: 11.8,
         overflow_scroll_step: 90.0,
         window_button_width: 46.0,
+        window_buttons_close_only: false,
         window_controls_gap: 3.0,
         macos_traffic_light_inset: 78.0,
         icon_em_size: 20.0,
@@ -433,6 +438,7 @@ impl TabBarStyle {
             pill_caret_size: Self::DEFAULT.pill_caret_size,
             overflow_scroll_step: tabs.overflow.scroll_step as f32,
             window_button_width: window_controls.button_width as f32,
+            window_buttons_close_only: crate::tiling_wm::is_tiling(),
             window_controls_gap: window_controls.gap as f32,
             macos_traffic_light_inset: window_controls.macos_traffic_light_inset as f32,
             icon_em_size: tabs.icon_em_size as f32,
@@ -1652,12 +1658,28 @@ pub enum WindowButtonHit {
 
 /// Largura total da zona de botões de janela -- zero no macOS (semáforo
 /// nativo, sem botão nosso). `[appearance.window_controls] button_width`.
+/// Num gerenciador de mosaico só o de fechar ocupa lugar (ADR-0126): a zona
+/// encolhe e os botões de sessões e de configurações chegam mais perto dele.
 pub fn window_controls_width(style: &TabBarStyle, is_macos: bool) -> f32 {
     if is_macos {
         0.0
     } else {
-        style.window_button_width * 3.0
+        style.window_button_width * window_buttons_on_bar(style) as f32
     }
+}
+
+/// Quantos botões de janela a barra desenha: os três, ou só o de fechar.
+fn window_buttons_on_bar(style: &TabBarStyle) -> usize {
+    WINDOW_BUTTONS
+        .iter()
+        .filter(|hit| window_button_is_shown(style, **hit))
+        .count()
+}
+
+/// O estilo desenha este botão de janela? (ADR-0126: num gerenciador de
+/// mosaico, só o de fechar.)
+pub fn window_button_is_shown(style: &TabBarStyle, hit: WindowButtonHit) -> bool {
+    !style.window_buttons_close_only || hit == WindowButtonHit::Close
 }
 
 /// Retângulo de um dos 3 botões de janela, em coordenadas de tela da
@@ -1718,7 +1740,7 @@ pub fn point_in_window_button_of(
         return None;
     }
     for (i, hit) in WINDOW_BUTTONS.into_iter().enumerate() {
-        if !shown.contains(&hit) {
+        if !shown.contains(&hit) || !window_button_is_shown(style, hit) {
             continue;
         }
         if rect_contains(
@@ -2429,6 +2451,72 @@ mod tests {
     /// A zona fixa da direita **não** depende de config: ela é do botão de
     /// configurações, que existe sempre. Nasceu para o botão de nova aba
     /// global e sobreviveu a ele.
+    #[test]
+    fn in_a_tiling_session_only_the_close_button_stays_and_the_zone_buttons_come_closer() {
+        let normal = TabBarStyle::DEFAULT;
+        let tiling = TabBarStyle {
+            window_buttons_close_only: true,
+            ..TabBarStyle::DEFAULT
+        };
+        let bar_width = 600.0;
+        let bar_height = crate::chrome::bar_height(&normal);
+
+        assert_eq!(
+            window_controls_width(&tiling, false),
+            tiling.window_button_width,
+            "a zona de botões de janela é só o botão de fechar (ADR-0126)"
+        );
+        assert_eq!(
+            window_controls_width(&tiling, true),
+            0.0,
+            "macOS segue nativo"
+        );
+        assert_eq!(
+            window_controls_width(&normal, false),
+            normal.window_button_width * 3.0
+        );
+        // O de fechar continua colado na borda direita, no mesmo lugar.
+        assert_eq!(
+            window_button_rect(&tiling, 2, bar_width, bar_height),
+            window_button_rect(&normal, 2, bar_width, bar_height)
+        );
+        // Os botões de configurações e de sessões andam para a direita pelo
+        // que os dois botões sumidos ocupavam.
+        let saved = normal.window_button_width * 2.0;
+        assert_eq!(
+            settings_button_rect(&tiling, bar_width, bar_height, false).x,
+            settings_button_rect(&normal, bar_width, bar_height, false).x + saved
+        );
+        assert_eq!(
+            right_zone_width(&tiling, false, false),
+            right_zone_width(&normal, false, false) - saved,
+            "a trilha de abas ganha o espaço"
+        );
+    }
+
+    #[test]
+    fn in_a_tiling_session_the_hidden_window_buttons_do_not_answer_to_the_pointer() {
+        let tiling = TabBarStyle {
+            window_buttons_close_only: true,
+            ..TabBarStyle::DEFAULT
+        };
+        let bar_width = 600.0;
+        let bar_height = crate::chrome::bar_height(&tiling);
+        let at = |index: u8| {
+            let rect = window_button_rect(&tiling, index, bar_width, bar_height);
+            point_in_window_button(
+                &tiling,
+                false,
+                bar_width,
+                bar_height,
+                (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0),
+            )
+        };
+        assert_eq!(at(0), None, "minimizar");
+        assert_eq!(at(1), None, "maximizar");
+        assert_eq!(at(2), Some(WindowButtonHit::Close));
+    }
+
     #[test]
     fn settings_button_sits_in_the_fixed_right_zone() {
         let style = TabBarStyle::DEFAULT;

@@ -2052,7 +2052,7 @@ pub(crate) fn paint_window_buttons_of(
         (2u8, tab_bar::WindowButtonHit::Close, icon::X, true),
     ];
     for (index, hit, glyph, is_close) in buttons {
-        if !shown.contains(&hit) {
+        if !shown.contains(&hit) || !tab_bar::window_button_is_shown(style, hit) {
             continue;
         }
         let rect = tab_bar::window_button_rect(style, index, bar_width, bar_height);

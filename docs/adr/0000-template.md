@@ -127,6 +127,7 @@
 | [0123](0123-fonte-de-interface-lida-do-sistema.md) | Fonte de interface lida do sistema: tamanho da barra de abas lido do sistema em toda plataforma (registro no Windows, `NSFont` no macOS, ambiente gráfico no Linux) e família do ambiente gráfico no Linux | Aceito — verificado num GNOME 48 headless; Windows, macOS, GNOME físico e KDE real não · substitui ADR-0119 · revisa ADR-0084 §6 (**parcial**) |
 | [0124](0124-modalidade-logica-das-janelas-de-terminal.md) | Modalidade lógica das janelas de terminal fora do Windows: input e fechar descartados com a tela de configurações aberta, máscara em toda plataforma | Aceito — verificado num GNOME 48 headless (Wayland); X11 e macOS só por teste · revisa ADR-0064 §4 e ADR-0110 §1 (**parcial**) · §4 revisto por ADR-0125 (**parcial**: diálogo modal com pai no Linux) |
 | [0125](0125-tela-de-configuracoes-como-dialogo-modal-no-linux.md) | Tela de configurações como diálogo modal no Linux: `set_parent` + `xdg_dialog_v1.set_modal` (Wayland) e `WM_TRANSIENT_FOR` + `_NET_WM_STATE_MODAL` (X11), por patch do `winit` 0.30.13 vendorizado | Aceito — verificado num GNOME 48 headless (Wayland e Xwayland); i3, KDE, sway e GNOME físico não; aval visual do dono pendente · revisa ADR-0124 §4 (**parcial**) |
+| [0126](0126-gerenciador-de-mosaico-e-editor-de-perfil-no-x11.md) | Gerenciador de mosaico: só o botão de fechar na barra; e a tela de configurações sem alvo de ponteiro sob o editor de perfil no X11 | Aceito — verificado no i3 (X11); aval visual dado |
 
 ## Convenção
 

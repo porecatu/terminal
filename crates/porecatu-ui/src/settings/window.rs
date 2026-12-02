@@ -470,6 +470,14 @@ impl SettingsWindow {
 
     /// Modalidade do SO, onde há: a tela desabilitada enquanto o editor existe.
     /// Nas outras plataformas a modalidade é lógica (`editor_modal::gate`).
+    ///
+    /// No X11 não há "desabilitar", mas a tela deixa de ser alvo do ponteiro
+    /// (região de entrada vazia): o clique atravessa para a janela de terminal
+    /// de baixo, que o descarta. Só descartar na tela não bastava: o
+    /// gerenciador, ao ver o clique, focava e **subia** a tela por cima do
+    /// editor (as duas flutuam no i3), e o editor só reaparecia quando o app
+    /// lhe devolvia o foco -- o pisca. Wayland fica de fora: lá a modalidade
+    /// é do compositor (`xdg_dialog_v1`, ADR-0125).
     fn set_enabled(&self, enabled: bool) {
         #[cfg(windows)]
         {
@@ -477,7 +485,18 @@ impl SettingsWindow {
             self.window.set_enable(enabled);
         }
         #[cfg(not(windows))]
-        let _ = enabled;
+        {
+            use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let Ok(handle) = self.window.window_handle()
+                && matches!(
+                    handle.as_raw(),
+                    RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_)
+                )
+            {
+                // Falhar não é grave: o portão lógico segue valendo.
+                let _ = self.window.set_cursor_hittest(enabled);
+            }
+        }
     }
 
     /// Descarta o evento de entrada se o editor está aberto (§2). `true` quando

@@ -44,6 +44,8 @@ A alternativa recusada no ADR-0075 — "perfis editados num diálogo à parte, *
 - **X11:** `_NET_WM_WINDOW_TYPE_DIALOG`, como a tela (revisão do ADR-0064 §4); sem dona nem modal do SO.
 - **macOS, Wayland e X11:** onde o SO não desabilita a tela, a modalidade é **lógica**: `SettingsWindow::handle` descarta todo input de teclado e mouse enquanto o editor existe, e um clique nela traz o editor para a frente. Redesenho, recarga e troca de idioma continuam chegando à tela.
 
+> **Revisão ([ADR-0126](0126-gerenciador-de-mosaico-e-editor-de-perfil-no-x11.md)):** no X11 a tela também deixa de ser alvo do ponteiro enquanto o editor existe (`set_cursor_hittest(false)`), e o clique atravessa para a janela de terminal, que o descarta. Só descartar na tela deixava o gerenciador (i3) focá-la e subi-la por cima do editor antes de o app devolver o foco: o editor piscava.
+
 ### 3. Cabeçalho: só fechar
 
 A faixa de cabeçalho da tela de configurações ([ADR-0060](0060-anatomia-da-tela-de-configuracoes.md)), com a mesma regra de decoração ([ADR-0027](0027-controles-de-janela-e-resize-proprios.md)): fora do macOS, sem decoração nativa, com título, drag region e resize pela borda até o mínimo (§10); no macOS, decoração nativa.

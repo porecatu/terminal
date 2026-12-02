@@ -60,5 +60,11 @@ porecatu-session = { path = "../porecatu-session" }
 porecatu-term = { path = "../porecatu-term" }
 winit = "0.30.13"
 
+# ADR-0126: lê o nome do gerenciador de janelas do X11 (`_NET_SUPPORTING_WM_CHECK`)
+# para saber se ele é de mosaico. A mesma versão que o `winit` e o `arboard` já
+# trazem; só `RustConnection`, que é Rust seguro. Nunca no macOS nem no Windows.
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android", target_os = "emscripten"))))'.dependencies]
+x11rb = { version = "0.13.2", default-features = false }
+
 [dev-dependencies]
 tempfile = "3"

@@ -978,10 +978,10 @@ impl ProfileEditorWindow {
         self.window
             .set_cursor(match self.resize_direction(env, point) {
                 Some(direction) => CursorIcon::from(direction),
-                None => self.cursor_for(
-                    hovered,
-                    hovered_button.is_some() || hovered_window_button.is_some(),
-                ),
+                // O botão de fechar da janela fica com a seta, como o da tela
+                // de configurações e o das janelas de terminal: só o rodapé
+                // (OK, Cancelar) e os controles do formulário têm a mão.
+                None => self.cursor_for(hovered, hovered_button.is_some()),
             });
         let before = (
             self.hovered,

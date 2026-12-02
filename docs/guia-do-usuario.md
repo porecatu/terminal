@@ -318,6 +318,15 @@ por exemplo, no sway:
 for_window [app_id="^porecatu$" title="^(Configurações|Settings)$"] floating enable
 ```
 
+Num gerenciador de janelas de mosaico o app **esconde os botões de
+minimizar e maximizar** (nenhum dos dois tem efeito ali): sobra só o de fechar,
+e os botões de sessões e de configurações ficam ao lado dele. O app o
+reconhece pelo nome que o gerenciador publica (i3, sway, bspwm, awesome,
+Hyprland, xmonad, qtile, niri e outros) ou pelas variáveis `XDG_CURRENT_DESKTOP`
+e `I3SOCK`/`SWAYSOCK`. Os atalhos de minimizar e maximizar continuam valendo.
+Com o editor de perfil aberto, a tela de configurações não recebe clique no
+X11; o clique cai na janela de terminal, que o ignora e traz o editor à frente.
+
 ### Os grupos
 
 | Grupo | O que tem |
