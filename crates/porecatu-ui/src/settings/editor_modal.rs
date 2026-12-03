@@ -63,7 +63,9 @@ pub(crate) fn closes_editor_first(editor_open: bool, _reason: CloseReason) -> bo
 /// ignores `xdg_dialog_v1.set_modal` and raises the clicked floating window
 /// over its own child, burying the editor with no way to reach it; the
 /// compositors that honour the modal (Mutter, KWin) keep the region whole, an
-/// empty one would change what they deliver (ADR-0125).
+/// empty one would change what they deliver (ADR-0125). Unused on Windows,
+/// where the OS disables the screen.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn screen_drops_pointer(x11: bool, wayland: bool, tiling: bool) -> bool {
     x11 || (wayland && tiling)
 }
