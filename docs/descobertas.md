@@ -327,6 +327,14 @@ Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debia
 - **O aviso de cofre indisponível aparece cortado com reticências** na largura em que a tela de configurações abre, e não há tooltip com o texto inteiro. Observação, não defeito provado.
 - **Medir CPU de `cargo build` dentro do app com `HOME` de rascunho exige `RUSTUP_HOME` e `CARGO_HOME` apontando para os reais**; sem isso o `rustup` falha e a rodada parece boa (e curta). Confira o código de saída do `cargo` em cada painel.
 
+**SSH keyboard-interactive e cofre lento (2026-12-03, [relatório](verificacao-linux-2026-12-03-ssh.md))**
+
+- **Um `sshd` sem root sobe e oferece só keyboard-interactive, mas não autentica ninguém sem a senha real.** `sshd -D -f <config de rascunho> -p 2398` com `UsePAM yes` e `AuthenticationMethods keyboard-interactive` responde, anuncia só esse método e manda a pergunta ao PAM do serviço `sshd` do sistema. Serve para ver o app contra o OpenSSH de verdade e uma recusa (`Failed keyboard-interactive/pam`), nunca o sucesso. Para o sucesso e para os casos de dois campos e segundo fator, o servidor em processo do `porecatu-ssh` (`ShellServer`, `src/tests.rs`) posto numa porta fixa por um teste `#[ignore]` de rascunho.
+- **Um Secret Service lento se faz com `SIGSTOP`/`SIGCONT` no `gnome-keyring` de teste**, sem serviço falso: as chamadas D-Bus ficam presas e voltam N segundos depois. Confira a linha de comando e o `DBUS_SESSION_BUS_ADDRESS` do PID antes, e retome sempre (`finally`). Como o serviço já é dono do nome, a ativação de ≈25 s do socket do `gnome-keyring` não aparece; ela é de outro cenário.
+- **Sessão restaurada deixa a aba SSH dormente** ("Enter to connect to …"): um roteiro que espera a conexão no lançamento não conecta. Apague o `session.json` de rascunho antes de cada caso.
+- **O aviso "connecting to …" some com o primeiro clique em qualquer lugar, e o clique é consumido.** Roteiro com clique logo depois do lançamento precisa de um clique a mais (e, para fechar a janela, de mais um na confirmação "Close window").
+- **O cofre não tem prazo no caminho SSH.** O `within_budget` (15 s) cobre o TCP e a troca de chaves, não a autenticação: leitura e gravação do segredo esperam o cofre pelo tempo que ele levar (30 s medidos, sem erro), e a gravação depois do aceite **segura a abertura do shell** mesmo com o servidor já tendo autenticado. A interface fica livre (a thread principal não espera), e fechar a janela sai. Decisão de produto pendente, não defeito provado.
+
 ## Apêndice A — Armadilhas conhecidas (texto completo)
 
 Anotadas aqui porque custam horas quando descobertas na marra:

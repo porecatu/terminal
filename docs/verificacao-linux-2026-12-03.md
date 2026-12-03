@@ -29,7 +29,7 @@ Terceira rodada de verificação no Linux, depois da de 2026-12-01 e da de 2026-
 | 4e | Teclas mortas, `Compose`, IME (`ibus`, `fcitx5`) | — | **Não executado** | idem |
 | 4f | Acessibilidade: gerenciador de tarefas, popover de sessões, grupo "Acesso remoto" | KDE virtual, AT-SPI privado | **Passou** (árvore legível, sem segredo exposto) | Seção "Acessibilidade" |
 | 4f | Acessibilidade: botão de aparelhos conectados; Orca | — | **Não verificado**: o botão não existe com o acesso remoto desligado; Orca não foi exercitado | idem |
-| 4g | SSH: keyboard-interactive; segredo com D-Bus lento | — | **Não executado** | idem |
+| 4g | SSH: keyboard-interactive; segredo com D-Bus lento | KWin virtual, servidor `russh` descartável só com keyboard-interactive, `sshd` sem root, keyring preso com `SIGSTOP` | **Passou**, sem defeito achado; **observação** (a gravação do segredo segura a sessão aberta) e dois pontos sem verificar | [verificacao-linux-2026-12-03-ssh.md](verificacao-linux-2026-12-03-ssh.md) |
 | 4h | Acesso remoto contra relay falso; custo da main thread | KWin virtual, relay e celular falsos (teste temporário no crate) | **Passou**, com um **defeito achado e consertado** (o app morria sozinho no Wayland sob saída intensa, `winit`); custo da main thread **medido**, dentro do ruído | [verificacao-linux-2026-12-03-acesso-remoto.md](verificacao-linux-2026-12-03-acesso-remoto.md) |
 | 5 | `.deb` gerado como no `release.yml` | cargo-deb 3.8.0 | **Passou** | Seção "Empacotamento" |
 | 5 | Dependências do `.deb` contra o que o app abre | `/proc/<pid>/maps`, Wayland | **Passou** para Wayland; X11 não coberto | idem |
@@ -157,7 +157,7 @@ Estes itens **não foram executados**; nenhum está verificado. Cada um precisa 
 - **4c, i3 (X11) com e sem `picom`:** o dono está numa sessão KDE Wayland; precisaria de um Xephyr (dentro do KWin virtual) com o i3, `WINIT_X11_SCALE_FACTOR` em 1,0, 1,33 e 2,0, e os cenários do ADR-0126. Não foi montado.
 - **4d, sway real ou bspwm:** o `sway` está instalado, mas só rodaria aninhado (o enunciado pede não aninhado em i3; o `headless` do `wlroots` não tem captura sem `grim`, não instalado). `bspwm` não está instalado. Instalar pacote exige aprovação.
 - **4e, teclado e IME:** `ibus` e `orca` existem; `fcitx5` não está instalado. Não foi feito.
-- **4g, SSH com keyboard-interactive e D-Bus lento:** precisa de um `sshd` descartável só com esse método (PAM sem root é limitado) e de um bus com o serviço de segredos lento. Não foi montado.
+- **4g, SSH com keyboard-interactive e D-Bus lento:** foi **executado depois**, no mesmo dia, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-ssh.md](verificacao-linux-2026-12-03-ssh.md). Segue sem ver o sucesso de keyboard-interactive contra o OpenSSH real (precisa de credencial real) e o campo visível.
 - **4h, acesso remoto:** foi **executado depois**, no mesmo dia, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-acesso-remoto.md](verificacao-linux-2026-12-03-acesso-remoto.md). Segue sem ver o relay e o celular reais, TLS, o tempo da reconexão e o leitor de tela.
 
 ## O que o ambiente de teste fez na sessão do dono
