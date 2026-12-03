@@ -1,6 +1,6 @@
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform/modal.rs b/src/platform/modal.rs
 --- a/src/platform/modal.rs	1969-12-31 21:00:00.000000000 -0300
-+++ b/src/platform/modal.rs	2026-12-02 00:41:26.305713266 -0300
++++ b/src/platform/modal.rs	2026-12-03 15:37:40.085369213 -0300
 @@ -0,0 +1,23 @@
 +// SPDX-License-Identifier: Apache-2.0
 +//! Modal dialogs on X11 and Wayland (Porecatu patch, not in upstream winit
@@ -26,8 +26,8 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform/moda
 +    }
 +}
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform/mod.rs b/src/platform/mod.rs
---- a/src/platform/mod.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform/mod.rs	2026-12-02 00:41:21.665665216 -0300
+--- a/src/platform/mod.rs	2026-12-03 15:37:40.009368480 -0300
++++ b/src/platform/mod.rs	2026-12-03 15:37:40.085369213 -0300
 @@ -11,6 +11,8 @@
  #[cfg(any(orbital_platform, docsrs))]
  pub mod orbital;
@@ -38,8 +38,8 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform/mod.
  #[cfg(any(wayland_platform, docsrs))]
  pub mod wayland;
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/mod.rs b/src/platform_impl/linux/mod.rs
---- a/src/platform_impl/linux/mod.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform_impl/linux/mod.rs	2026-12-02 00:41:21.665665216 -0300
+--- a/src/platform_impl/linux/mod.rs	2026-12-03 15:37:40.017368557 -0300
++++ b/src/platform_impl/linux/mod.rs	2026-12-03 15:37:40.093369291 -0300
 @@ -537,6 +537,20 @@
          x11_or_wayland!(match self; Window(w) => w.focus_window())
      }
@@ -61,9 +61,46 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl
      pub fn request_user_attention(&self, request_type: Option<UserAttentionType>) {
          x11_or_wayland!(match self; Window(w) => w.request_user_attention(request_type))
      }
+diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/wayland/event_loop/mod.rs b/src/platform_impl/linux/wayland/event_loop/mod.rs
+--- a/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-03 15:37:40.017368557 -0300
++++ b/src/platform_impl/linux/wayland/event_loop/mod.rs	2026-12-03 15:37:40.093369291 -0300
+@@ -1,7 +1,7 @@
+ //! The event-loop routines.
+ 
+ use std::cell::{Cell, RefCell};
+-use std::io::Result as IOResult;
++use std::io::{ErrorKind, Result as IOResult};
+ use std::marker::PhantomData;
+ use std::mem;
+ use std::os::fd::OwnedFd;
+@@ -281,9 +281,21 @@
+             //
+             // Checking for flush error is essential to perform an exit with error, since
+             // once we have a protocol error, we could get stuck retrying...
+-            if self.connection.flush().is_err() {
+-                self.set_exit_code(1);
+-                return;
++            //
++            // PORECATU: `WouldBlock` is not an error. It means the socket is full
++            // because the compositor has not read everything yet; the requests stay
++            // buffered and the `WaylandSource` flushes again after every dispatch,
++            // treating `WouldBlock` the same way. Exiting here killed the whole
++            // application under heavy output (a flooding terminal against a slow
++            // compositor); only a real error ends the loop.
++            match self.connection.flush() {
++                Ok(()) => {},
++                Err(sctk::reexports::client::backend::WaylandError::Io(error))
++                    if error.kind() == ErrorKind::WouldBlock => {},
++                Err(_) => {
++                    self.set_exit_code(1);
++                    return;
++                },
+             }
+ 
+             if let Err(error) = self.loop_dispatch(timeout) {
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/wayland/state.rs b/src/platform_impl/linux/wayland/state.rs
---- a/src/platform_impl/linux/wayland/state.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform_impl/linux/wayland/state.rs	2026-12-02 00:41:10.361548163 -0300
+--- a/src/platform_impl/linux/wayland/state.rs	2026-12-03 15:37:40.021368596 -0300
++++ b/src/platform_impl/linux/wayland/state.rs	2026-12-03 15:37:40.097369329 -0300
 @@ -30,6 +30,7 @@
      WinitPointerDataExt, WinitSeatState,
  };
@@ -91,8 +128,8 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl
              seats,
              text_input_state: TextInputState::new(globals, queue_handle).ok(),
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/wayland/types/mod.rs b/src/platform_impl/linux/wayland/types/mod.rs
---- a/src/platform_impl/linux/wayland/types/mod.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform_impl/linux/wayland/types/mod.rs	2026-12-02 00:41:10.357548121 -0300
+--- a/src/platform_impl/linux/wayland/types/mod.rs	2026-12-03 15:37:40.025368635 -0300
++++ b/src/platform_impl/linux/wayland/types/mod.rs	2026-12-03 15:37:40.097369329 -0300
 @@ -2,6 +2,7 @@
  
  pub mod cursor;
@@ -103,7 +140,7 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl
  pub mod xdg_activation;
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/wayland/types/xdg_dialog.rs b/src/platform_impl/linux/wayland/types/xdg_dialog.rs
 --- a/src/platform_impl/linux/wayland/types/xdg_dialog.rs	1969-12-31 21:00:00.000000000 -0300
-+++ b/src/platform_impl/linux/wayland/types/xdg_dialog.rs	2026-12-02 00:41:10.197546464 -0300
++++ b/src/platform_impl/linux/wayland/types/xdg_dialog.rs	2026-12-03 15:37:40.097369329 -0300
 @@ -0,0 +1,70 @@
 +// SPDX-License-Identifier: Apache-2.0
 +//! Handling of the xdg-dialog protocol (Porecatu patch): a toplevel declared a
@@ -176,8 +213,8 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl
 +delegate_dispatch!(WinitState: [XdgWmDialogV1: GlobalData] => XdgWmDialogState);
 +delegate_dispatch!(WinitState: [XdgDialogV1: ()] => XdgWmDialogState);
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/wayland/window/mod.rs b/src/platform_impl/linux/wayland/window/mod.rs
---- a/src/platform_impl/linux/wayland/window/mod.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-02 00:41:10.361548163 -0300
+--- a/src/platform_impl/linux/wayland/window/mod.rs	2026-12-03 15:37:40.025368635 -0300
++++ b/src/platform_impl/linux/wayland/window/mod.rs	2026-12-03 15:37:40.097369329 -0300
 @@ -32,6 +32,9 @@
  use super::output::MonitorHandle;
  use super::state::WinitState;
@@ -253,8 +290,8 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl
          self.event_loop_awakener.ping();
      }
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/x11/atoms.rs b/src/platform_impl/linux/x11/atoms.rs
---- a/src/platform_impl/linux/x11/atoms.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform_impl/linux/x11/atoms.rs	2026-12-02 00:41:21.665665216 -0300
+--- a/src/platform_impl/linux/x11/atoms.rs	2026-12-03 15:37:40.025368635 -0300
++++ b/src/platform_impl/linux/x11/atoms.rs	2026-12-03 15:37:40.101369368 -0300
 @@ -55,6 +55,7 @@
      _NET_WM_STATE_HIDDEN,
      _NET_WM_STATE_MAXIMIZED_HORZ,
@@ -264,8 +301,8 @@ diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl
  
      // Activation atoms.
 diff -ruN -x .cargo-ok -x .cargo_vcs_info.json -x Cargo.lock a/src/platform_impl/linux/x11/window.rs b/src/platform_impl/linux/x11/window.rs
---- a/src/platform_impl/linux/x11/window.rs	2006-07-23 22:21:28.000000000 -0300
-+++ b/src/platform_impl/linux/x11/window.rs	2026-12-02 00:41:21.665665216 -0300
+--- a/src/platform_impl/linux/x11/window.rs	2026-12-03 15:37:40.033368711 -0300
++++ b/src/platform_impl/linux/x11/window.rs	2026-12-03 15:37:40.109369445 -0300
 @@ -670,6 +670,36 @@
          )
      }

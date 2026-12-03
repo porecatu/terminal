@@ -1,7 +1,7 @@
 //! The event-loop routines.
 
 use std::cell::{Cell, RefCell};
-use std::io::Result as IOResult;
+use std::io::{ErrorKind, Result as IOResult};
 use std::marker::PhantomData;
 use std::mem;
 use std::os::fd::OwnedFd;
@@ -281,9 +281,21 @@ impl<T: 'static> EventLoop<T> {
             //
             // Checking for flush error is essential to perform an exit with error, since
             // once we have a protocol error, we could get stuck retrying...
-            if self.connection.flush().is_err() {
-                self.set_exit_code(1);
-                return;
+            //
+            // PORECATU: `WouldBlock` is not an error. It means the socket is full
+            // because the compositor has not read everything yet; the requests stay
+            // buffered and the `WaylandSource` flushes again after every dispatch,
+            // treating `WouldBlock` the same way. Exiting here killed the whole
+            // application under heavy output (a flooding terminal against a slow
+            // compositor); only a real error ends the loop.
+            match self.connection.flush() {
+                Ok(()) => {},
+                Err(sctk::reexports::client::backend::WaylandError::Io(error))
+                    if error.kind() == ErrorKind::WouldBlock => {},
+                Err(_) => {
+                    self.set_exit_code(1);
+                    return;
+                },
             }
 
             if let Err(error) = self.loop_dispatch(timeout) {

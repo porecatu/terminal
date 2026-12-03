@@ -29,6 +29,14 @@ primeiro release.
 
 ### Corrigido
 
+- **O app morria sozinho no Wayland sob saída intensa.** O `winit` 0.30.13
+  tratava `WouldBlock` do `flush` da conexão como erro fatal (socket cheio
+  porque o compositor ainda não leu tudo) e o event loop saía com
+  `ExitFailure(1)`: com quatro painéis inundando a tela (`seq 25000000`), num
+  KWin virtual, o Porecatu morria em 3 de 3 tentativas. O `vendor/winit`
+  ganhou o conserto (só erro de verdade encerra o loop), e as 20 rodadas
+  seguintes, com a mesma carga, não perderam o processo nenhuma vez.
+
 - **Contagem de linhas descartadas do histórico com `CSI n S`.** Um lote de
   4096 bytes de `ESC [ n S` empurra bem mais linhas ao histórico do que a
   folga interna comporta, e o motor perdia as excedentes sem contá-las, então
