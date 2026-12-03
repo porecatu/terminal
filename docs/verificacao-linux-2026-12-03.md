@@ -24,7 +24,7 @@ Terceira rodada de verificação no Linux, depois da de 2026-12-01 e da de 2026-
 | 4a | KDE: fonte do chrome lida do `kdeglobals` | idem | **Passou** (razão de tamanho confere) | idem |
 | 4a | KDE: escala fracionária | idem, 1,25 | **Passou** | idem |
 | 4b | GNOME 48 headless, regressão | — | **Não executado nesta rodada** | Seção "O que não foi feito" |
-| 4c | i3 (X11), regressão com `picom` | — | **Não executado nesta rodada** | idem |
+| 4c | i3 (X11), regressão com `picom` | i3 de rascunho em Xephyr aninhado no KWin virtual (sem GPU), `picom` em `xrender` ligado e desligado | **Passou** nos itens 1 a 5, sem defeito do app; **não** é o i3 real do dono, e o cursor do botão de fechar do editor não foi verificado | [verificacao-linux-2026-12-03-i3.md](verificacao-linux-2026-12-03-i3.md) |
 | 4d | Outro gerenciador de mosaico (sway real, bspwm) | — | **Não executado**; `bspwm` e `grim` não estão instalados | idem |
 | 4e | Teclas mortas, `Compose`, IME (`ibus`, `fcitx5`) | — | **Não executado** | idem |
 | 4f | Acessibilidade: gerenciador de tarefas, popover de sessões, grupo "Acesso remoto" | KDE virtual, AT-SPI privado | **Passou** (árvore legível, sem segredo exposto) | Seção "Acessibilidade" |
@@ -154,7 +154,7 @@ AT-SPI num barramento **privado** (`IsEnabled = true` só nele), lido por `pyats
 Estes itens **não foram executados**; nenhum está verificado. Cada um precisa do que está dito.
 
 - **4b, GNOME 48 headless:** precisa montar o `gnome-shell --headless` com o procedimento das descobertas (RemoteDesktop/ScreenCast do Mutter, captura por PipeWire). Não foi montado.
-- **4c, i3 (X11) com e sem `picom`:** o dono está numa sessão KDE Wayland; precisaria de um Xephyr (dentro do KWin virtual) com o i3, `WINIT_X11_SCALE_FACTOR` em 1,0, 1,33 e 2,0, e os cenários do ADR-0126. Não foi montado.
+- **4c, i3 (X11) com e sem `picom`:** foi **executado depois**, no mesmo dia, num Xephyr aninhado no KWin virtual, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-i3.md](verificacao-linux-2026-12-03-i3.md). Segue sem ver o i3 real do dono, o `picom` com `glx`, o caminho com GPU no X11 e o destaque em escala 1,33 e 2,0.
 - **4d, sway real ou bspwm:** o `sway` está instalado, mas só rodaria aninhado (o enunciado pede não aninhado em i3; o `headless` do `wlroots` não tem captura sem `grim`, não instalado). `bspwm` não está instalado. Instalar pacote exige aprovação.
 - **4e, teclado e IME:** `ibus` e `orca` existem; `fcitx5` não está instalado. Não foi feito.
 - **4g, SSH com keyboard-interactive e D-Bus lento:** foi **executado depois**, no mesmo dia, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-ssh.md](verificacao-linux-2026-12-03-ssh.md). Segue sem ver o sucesso de keyboard-interactive contra o OpenSSH real (precisa de credencial real) e o campo visível.
