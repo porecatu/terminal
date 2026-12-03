@@ -351,6 +351,13 @@ Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debia
 - **Janela coberta com saída intensa:** `sleep 25; yes | head -n 400000; echo FIM` digitado no terminal, e só então a janela por cima (segunda instância maximizada, tela de configurações ou editor de perfil). 400 mil linhas levam poucos segundos no Haswell, então o clique na janela de cima cai perto do fim da saída; o que se prova é que o app não congela nem morre e que a janela mostra o estado final ao reaparecer, não que ficou responsivo no meio.
 - **Na primeira subida o GNOME mostra o diálogo de boas-vindas e a visão geral por cima das janelas:** dispense ("Pular") e saia da visão geral antes de capturar.
 
+**sway headless e teclas mortas no X11 (2026-12-03, [mosaico](verificacao-linux-2026-12-03-mosaico.md), [teclado e IME](verificacao-linux-2026-12-03-teclado-ime.md))**
+
+- **O sway ignora o `xdg_dialog_v1` modal e levanta a janela clicada sobre a filha.** O editor de perfil, filho da tela de configurações, ficava enterrado por ela depois de um clique na tela. Compositor que honra o `set_modal` (Mutter, KWin) não mostra isso. A defesa é a mesma do X11: a tela fica sem região de entrada (`set_cursor_hittest(false)`, que no Wayland vira uma região de entrada vazia) enquanto o editor existe, só sob mosaico (`editor_modal::screen_drops_pointer`).
+- **Sway `headless` para testar:** `WLR_BACKENDS=headless WLR_RENDERER=pixman`, `grim` captura, `wtype` digita (perde a primeira tecla e manda `Return` em separado: uma invocação só, com um `-k Shift_L -s 300` na frente). Mouse: o sway não tem comando; precisa de um cliente de `wlr-virtual-pointer`.
+- **O `Ime::Commit` do `winit` sob XIM carrega o resultado de tecla morta e `Compose`**, não o `KeyboardInput.text`. Quem escreve o `Commit` direto no PTY ignora todo campo de texto em foco. O `Commit` precisa passar pela cadeia de captura de teclado antes do PTY (`WindowState::commit_text_to_capture`).
+- **Teste de tecla morta com `xdotool`:** mande o keysym morto (`dead_acute`), não `apostrophe`, que dá um `'` cru. `ibus-anthy` e `fcitx5-mozc` de rascunho não compuseram nem em `xev` nesta máquina: sem IME funcionando, o preedit e os candidatos ficam sem verificar.
+
 ## Apêndice A — Armadilhas conhecidas (texto completo)
 
 Anotadas aqui porque custam horas quando descobertas na marra:

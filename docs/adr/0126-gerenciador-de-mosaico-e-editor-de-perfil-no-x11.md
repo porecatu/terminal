@@ -19,6 +19,8 @@ Três pedidos do dono, achados usando o app no i3 (X11, mosaico):
 
 `SettingsWindow::set_enabled`, o gancho da modalidade do SO que só o Windows usava (`EnableWindow`), passa a fazer, num X11 (`RawWindowHandle::Xlib`/`Xcb`), `Window::set_cursor_hittest(enabled)`: a região de entrada da tela fica vazia enquanto o editor está aberto (`XShapeCombineRectangles`, `ShapeInput`) e volta inteira quando ele fecha. O clique atravessa para a janela de terminal de baixo — que o descarta e traz o editor à frente (ADR-0124), exatamente o caminho da tela sobre o terminal, sem subir nada na pilha. O portão lógico (`editor_modal::gate`) continua: é a defesa onde o hit-test não existe. **Wayland fica de fora**: lá a modalidade é do compositor (`xdg_dialog_v1`, ADR-0125), e a região de entrada vazia mudaria o que o Mutter entrega.
 
+> **Revisão (2026-12-03, verificação do sway, [relatório](../verificacao-linux-2026-12-03-mosaico.md)):** a exclusão do Wayland valia para compositores que honram o `xdg_dialog_v1` (Mutter, KWin). O **sway** o ignora e levanta a janela clicada sobre a filha, o que enterrava o editor de perfil sob a tela. A região de entrada vazia passa a valer também no **Wayland sob gerenciador de mosaico** (`tiling_wm::is_tiling`), por `editor_modal::screen_drops_pointer`; no Wayland fora do mosaico segue como acima. Verificado ao vivo num sway `headless`, A/B contra o binário anterior.
+
 ### 2. Botão de fechar do editor de perfil com a seta
 
 `ProfileEditorWindow::cursor_for` deixa de receber o botão de janela: só o rodapé (OK, Cancelar) e os controles do formulário têm a mão. É o que `SettingsWindow::cursor_for` já fazia.
