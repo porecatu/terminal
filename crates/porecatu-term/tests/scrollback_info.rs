@@ -217,6 +217,34 @@ fn dropped_is_exact_for_a_chunk_of_4096_newlines() {
     assert_eq!(info.dropped, (600 + 4096 - 4 - 100) as u64);
 }
 
+/// `CSI n S` rola até `rows` linhas em poucos bytes, então um lote de 4096
+/// bytes pode empurrar bem mais que `HISTORY_SLACK` linhas ao histórico. A
+/// contagem tem de ser a mesma que a de alimentar os bytes um a um, onde
+/// nenhum pedaço passa da folga.
+#[test]
+fn dropped_is_exact_for_a_chunk_of_csi_s_scrolls() {
+    // 1024 repetições de `ESC [ 5 S` (4 bytes) = 4096 bytes e 5120 linhas
+    // empurradas, mais que a folga de 4096.
+    let batch: Vec<u8> = b"\x1b[5S".repeat(1024);
+    assert_eq!(batch.len(), 4096);
+
+    let (mut whole, _rx_whole) = engine_with(5, 10, 100);
+    whole.advance(&numbered(0, 600));
+    whole.advance(&batch);
+
+    let (mut by_byte, _rx_by_byte) = engine_with(5, 10, 100);
+    by_byte.advance(&numbered(0, 600));
+    for byte in &batch {
+        by_byte.advance(std::slice::from_ref(byte));
+    }
+
+    let mut snap = GridSnapshot::default();
+    let expected = by_byte.snapshot_live_into(&mut snap);
+    let actual = whole.snapshot_live_into(&mut snap);
+    assert_eq!(actual.history, expected.history);
+    assert_eq!(actual.dropped, expected.dropped);
+}
+
 #[test]
 fn the_desktop_never_sees_more_than_scrollback_lines() {
     let (mut engine, _rx) = engine_with(5, 10, 100);

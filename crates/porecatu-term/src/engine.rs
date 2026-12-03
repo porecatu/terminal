@@ -40,14 +40,14 @@ use crate::snapshot::{
 /// `dropped`. O usuário nunca vê o excesso: o corte acontece sob o mesmo lock
 /// do `advance`, antes de qualquer leitura.
 ///
-/// O valor cobre um lote de 4096 bytes (o buffer de `read_loop`) em que cada
-/// byte rola uma linha (`\n`, `ESC D`, quebra automática): nenhum outro byte
-/// empurra mais de uma linha ao histórico, salvo `CSI n S`, que rola até
-/// `rows` linhas em 3 bytes ou mais. Um lote com mais de `HISTORY_SLACK`
-/// linhas empurradas ao histórico transborda o teto interno e o motor perde
-/// as excedentes sem contá-las -- só subconta, nunca sobreconta. A folga custa
-/// memória só enquanto o lote roda: as linhas existem de fato apenas depois de
-/// escritas e o corte as solta no fim do lote.
+/// Um pedaço que empurra mais de `HISTORY_SLACK` linhas ao histórico
+/// transborda o teto interno e o motor perde as excedentes sem contá-las.
+/// Por isso `advance_accounted` parte o lote em pedaços que não passam disso:
+/// a maioria dos bytes empurra no máximo uma linha (`\n`, `ESC D`, quebra
+/// automática), e `CSI n S` rola até `rows` linhas em 3 bytes ou mais, o que
+/// dá no máximo `rows / 4` linhas por byte. A folga custa memória só enquanto
+/// o pedaço roda: as linhas existem de fato apenas depois de escritas e o
+/// corte as solta no fim do pedaço.
 const HISTORY_SLACK: usize = 4096;
 
 /// Reconhecedor, por byte, dos dois jeitos de limpar o histórico: `ESC [ 3 J`
@@ -368,14 +368,33 @@ impl TermEngine {
         let mut start = 0;
         for (index, &byte) in bytes.iter().enumerate() {
             if self.clear_scan.step(byte) {
-                self.parser.advance(&mut self.term, &bytes[start..=index]);
-                self.account_history(true);
+                self.advance_accounted(&bytes[start..=index], true);
                 start = index + 1;
             }
         }
         if start < bytes.len() {
-            self.parser.advance(&mut self.term, &bytes[start..]);
-            self.account_history(false);
+            self.advance_accounted(&bytes[start..], false);
+        }
+    }
+
+    /// Alimenta o parser com `segment` em pedaços que nunca empurram mais que
+    /// `HISTORY_SLACK` linhas ao histórico, contando `dropped` depois de cada
+    /// um. `ends_with_clear` vale só para o último pedaço.
+    ///
+    /// O parser guarda estado entre chamadas, então partir no meio de uma
+    /// sequência é seguro (é o que já acontece quando uma leitura do PTY
+    /// termina no meio dela).
+    fn advance_accounted(&mut self, segment: &[u8], ends_with_clear: bool) {
+        // Mais linhas por byte: `CSI n S` (ou `CSI n M` com o cursor na linha
+        // 0), que rola até `rows` linhas em `3 + dígitos(n)` bytes, ou seja,
+        // no máximo `rows / 4` por byte. Qualquer outro byte empurra no
+        // máximo uma linha.
+        let per_byte = self.term.screen_lines().div_ceil(4).max(1);
+        let max_bytes = (HISTORY_SLACK / per_byte).max(1);
+        let mut chunks = segment.chunks(max_bytes).peekable();
+        while let Some(chunk) = chunks.next() {
+            self.parser.advance(&mut self.term, chunk);
+            self.account_history(ends_with_clear && chunks.peek().is_none());
         }
     }
 

@@ -29,6 +29,12 @@ primeiro release.
 
 ### Corrigido
 
+- **Contagem de linhas descartadas do histórico com `CSI n S`.** Um lote de
+  4096 bytes de `ESC [ n S` empurra bem mais linhas ao histórico do que a
+  folga interna comporta, e o motor perdia as excedentes sem contá-las, então
+  o índice absoluto das linhas do histórico (o que o celular usa para paginar)
+  ficava atrás do real. O lote agora é partido em pedaços que nunca passam da
+  folga; o parser guarda estado entre chamadas, então a saída não muda.
 - **Fonte do chrome no Linux** ([ADR-0084](docs/adr/0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md)).
   O texto da interface (abas, barra de status, menus, tela de configurações)
   saía com espaços e dígitos enormes e os títulos numa fonte serifada. A
