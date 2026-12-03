@@ -5100,6 +5100,82 @@ impl WindowState {
         }
     }
 
+    /// Composed text -- a dead key or Compose result, an IME commit -- is typed
+    /// text. X11 and Wayland deliver it as `Ime::Commit`, never as a key
+    /// event, so it follows the keyboard capture chain by hand: it goes where
+    /// the same characters would go through `dispatch_keyboard_input`, and the
+    /// overlays that swallow keys swallow it. `false`: no mode claimed it, the
+    /// terminal gets it (ADR-0008).
+    fn commit_text_to_capture(&mut self, text: &str, max_visible_rows: usize) -> bool {
+        let chars = || text.chars().filter(|c| !c.is_control());
+        if self.field_context_menu.is_some() {
+            return true;
+        }
+        if let Some(dialog) = &mut self.dialog {
+            if let Some(field) = self.secret_field.as_mut() {
+                for c in chars() {
+                    let s = c.to_string();
+                    secret_dialog::apply_secret_key(
+                        field,
+                        dialog,
+                        &Key::Character(s.as_str().into()),
+                        Some(&s),
+                        Modifiers::default(),
+                    );
+                }
+            }
+            return true;
+        }
+        if self.context_menu.is_some()
+            || self.group_context_menu.is_some()
+            || self.profile_menu.is_some()
+            || self.terminal_context_menu.is_some()
+            || self.move_to_group.is_some()
+            || self.move_to_window.is_some()
+            || self.devices_popover.is_some()
+        {
+            return true;
+        }
+        if let Some(editor) = &mut self.group_editor {
+            if let Some(field) = editor.name_field_mut() {
+                for c in chars() {
+                    field.insert_char(c);
+                }
+            }
+            return true;
+        }
+        if let Some(picker) = &mut self.session_picker {
+            for c in chars() {
+                let s = c.to_string();
+                picker.handle_key(
+                    &Key::Character(s.as_str().into()),
+                    Some(&s),
+                    Modifiers::default(),
+                    max_visible_rows,
+                    &mut SystemClipboard,
+                );
+            }
+            return true;
+        }
+        if let RenameState::Editing { field, .. } = &mut self.rename {
+            for c in chars() {
+                field.insert_char(c);
+            }
+            return true;
+        }
+        if let Some(search) = self.search.as_mut() {
+            let before = search.field().text().to_string();
+            for c in chars() {
+                search.field_mut().insert_char(c);
+            }
+            if search.field().text() != before {
+                self.restart_search();
+            }
+            return true;
+        }
+        false
+    }
+
     /// Captura parcial da busca (ADR-0041 §3): `true` se a tecla foi
     /// reivindicada (quem chama redesenha e para por aqui); `false` deixa
     /// cair pro passo 2 da cadeia -- é o que mantém `F3`/`Ctrl+Shift+F`/
@@ -13260,9 +13336,18 @@ impl ApplicationHandler<Wakeup> for App {
             // (ABNT2) -- passam direto pro terminal, sem consultar
             // keybind nenhum (ADR-0008).
             WindowEvent::Ime(Ime::Commit(text)) => {
-                // PRD-024 RF-24.5, ADR-0095 §3: with the task manager open no
-                // text reaches the pane (it would be typed blind).
-                if let Some(state) = self.windows.get(&window_id)
+                let max_visible_rows =
+                    self.config.appearance.session_picker.max_visible_rows as usize;
+                // A text field, dialog or overlay that would have taken the
+                // keys takes the composed text too; only the rest reaches
+                // the pane.
+                if let Some(state) = self.windows.get_mut(&window_id)
+                    && state.commit_text_to_capture(&text, max_visible_rows)
+                {
+                    state.window.request_redraw();
+                } else if let Some(state) = self.windows.get(&window_id)
+                    // PRD-024 RF-24.5, ADR-0095 §3: with the task manager open
+                    // no text reaches the pane (it would be typed blind).
                     && state.task_manager.is_none()
                     && let Some(runtime) = state.active_runtime()
                 {
