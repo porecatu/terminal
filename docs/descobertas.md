@@ -319,6 +319,14 @@ Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debia
 - **O bus privado precisa de `XDG_RUNTIME_DIR` próprio e dos `XDG_*` exportados antes de subir o `dbus-daemon`.** Sem isso, o KWin virtual faz o bus ativar um `at-spi-bus-launcher` cujo `dbus-daemon` faz bind em `/run/user/1000/at-spi/bus_0` e **substitui o socket de acessibilidade real do dono**; e `dconf-service`, `gnome-keyring-daemon`, portais e `gvfsd` herdam a `HOME` real. Custou um reparo na sessão do dono (`systemctl --user restart at-spi-dbus-bus.service`). Use `XDG_RUNTIME_DIR=/tmp/xdg-verif` (modo 0700) e confira que nada novo aparece em `/run/user/1000`.
 - **O `Alt+Tab` com poucas janelas num KWin pelado não prova nada.** Para testar modalidade, ponha uma terceira janela (um `foot` próprio) no ciclo e veja quem fica ativo.
 
+**Acesso remoto contra o app real (2026-12-03, [relatório](verificacao-linux-2026-12-03-acesso-remoto.md))**
+
+- **O `winit` 0.30.13 mata o app no Wayland quando o `flush` dá `WouldBlock`.** `pump_events` ligava `set_exit_code(1)` a qualquer erro de `connection.flush()`, e `WouldBlock` (socket cheio, o compositor ainda não leu) não é erro: o `calloop-wayland-source` do mesmo `winit` o trata como benigno. Com quatro painéis inundando a tela num KWin virtual o processo saía com `ExitFailure(1)`, 3 de 3 vezes, com e sem acesso remoto; consertado em `vendor/winit` (0 mortes em 20 rodadas depois). Só aparece com um compositor lento para ler o socket e muita saída; não há teste automatizado, só verificação ao vivo. Não sei se o KWin real com GPU o dispara.
+- **`FakeRelay` e `PhoneClient` só existem sob `#[cfg(test)]`**: para verificar o app real é preciso um teste temporário dentro do `porecatu-remote` (`#[ignore]`, nunca commitado) que serve o relay numa porta fixa e faz o papel do celular. O QR pode ser lido sem câmera: `spectacle`, depois `zbarimg --raw`.
+- **Para um bus "sem Secret Service" não basta tirar o gnome-keyring do bus de teste**: com o socket `$XDG_RUNTIME_DIR/keyring/control` presente o serviço é ativado de qualquer jeito. Um `dbus-daemon` com configuração própria e **sem diretório de serviços** (`<listen>` e `<policy>` apenas) garante que `org.freedesktop.secrets` não existe.
+- **O aviso de cofre indisponível aparece cortado com reticências** na largura em que a tela de configurações abre, e não há tooltip com o texto inteiro. Observação, não defeito provado.
+- **Medir CPU de `cargo build` dentro do app com `HOME` de rascunho exige `RUSTUP_HOME` e `CARGO_HOME` apontando para os reais**; sem isso o `rustup` falha e a rodada parece boa (e curta). Confira o código de saída do `cargo` em cada painel.
+
 ## Apêndice A — Armadilhas conhecidas (texto completo)
 
 Anotadas aqui porque custam horas quando descobertas na marra:

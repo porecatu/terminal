@@ -30,7 +30,7 @@ Terceira rodada de verificação no Linux, depois da de 2026-12-01 e da de 2026-
 | 4f | Acessibilidade: gerenciador de tarefas, popover de sessões, grupo "Acesso remoto" | KDE virtual, AT-SPI privado | **Passou** (árvore legível, sem segredo exposto) | Seção "Acessibilidade" |
 | 4f | Acessibilidade: botão de aparelhos conectados; Orca | — | **Não verificado**: o botão não existe com o acesso remoto desligado; Orca não foi exercitado | idem |
 | 4g | SSH: keyboard-interactive; segredo com D-Bus lento | — | **Não executado** | idem |
-| 4h | Acesso remoto contra relay falso; custo da main thread | — | **Não executado** | idem |
+| 4h | Acesso remoto contra relay falso; custo da main thread | KWin virtual, relay e celular falsos (teste temporário no crate) | **Passou**, com um **defeito achado e consertado** (o app morria sozinho no Wayland sob saída intensa, `winit`); custo da main thread **medido**, dentro do ruído | [verificacao-linux-2026-12-03-acesso-remoto.md](verificacao-linux-2026-12-03-acesso-remoto.md) |
 | 5 | `.deb` gerado como no `release.yml` | cargo-deb 3.8.0 | **Passou** | Seção "Empacotamento" |
 | 5 | Dependências do `.deb` contra o que o app abre | `/proc/<pid>/maps`, Wayland | **Passou** para Wayland; X11 não coberto | idem |
 | 5 | AppImage como no `release.yml` | appimagetool 1.9.1 | **Passou** (roda, acha os idiomas sem `PORECATU_LOCALES`) | idem |
@@ -158,7 +158,7 @@ Estes itens **não foram executados**; nenhum está verificado. Cada um precisa 
 - **4d, sway real ou bspwm:** o `sway` está instalado, mas só rodaria aninhado (o enunciado pede não aninhado em i3; o `headless` do `wlroots` não tem captura sem `grim`, não instalado). `bspwm` não está instalado. Instalar pacote exige aprovação.
 - **4e, teclado e IME:** `ibus` e `orca` existem; `fcitx5` não está instalado. Não foi feito.
 - **4g, SSH com keyboard-interactive e D-Bus lento:** precisa de um `sshd` descartável só com esse método (PAM sem root é limitado) e de um bus com o serviço de segredos lento. Não foi montado.
-- **4h, acesso remoto:** o `FakeRelay` do repositório é `cfg(test)` e em memória, não um binário; contra o app real faltam um relay standalone e um cliente pareado (o QR de pareamento só existe na tela do app, sem decodificador instalado). Por isso o cofre via Secret Service, o pareamento e a **medição do custo da main thread com quatro painéis assinados** (ADR-0105) seguem **não medidos**.
+- **4h, acesso remoto:** foi **executado depois**, no mesmo dia, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-acesso-remoto.md](verificacao-linux-2026-12-03-acesso-remoto.md). Segue sem ver o relay e o celular reais, TLS, o tempo da reconexão e o leitor de tela.
 
 ## O que o ambiente de teste fez na sessão do dono
 
