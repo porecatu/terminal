@@ -55,9 +55,32 @@ pub(crate) fn closes_editor_first(editor_open: bool, _reason: CloseReason) -> bo
     editor_open
 }
 
+/// Whether the settings screen stops being a pointer target (empty input
+/// region) while the profile editor exists.
+///
+/// X11: always, the window manager would otherwise raise the screen over the
+/// editor on click (ADR-0126). Wayland: only under a tiling compositor, which
+/// ignores `xdg_dialog_v1.set_modal` and raises the clicked floating window
+/// over its own child, burying the editor with no way to reach it; the
+/// compositors that honour the modal (Mutter, KWin) keep the region whole, an
+/// empty one would change what they deliver (ADR-0125).
+pub(crate) fn screen_drops_pointer(x11: bool, wayland: bool, tiling: bool) -> bool {
+    x11 || (wayland && tiling)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_screen_drops_the_pointer_on_x11_and_on_a_tiling_wayland_only() {
+        assert!(screen_drops_pointer(true, false, false));
+        assert!(screen_drops_pointer(true, false, true));
+        assert!(screen_drops_pointer(false, true, true));
+        assert!(!screen_drops_pointer(false, true, false));
+        assert!(!screen_drops_pointer(false, false, true));
+        assert!(!screen_drops_pointer(false, false, false));
+    }
 
     const INPUTS: [Input; 5] = [
         Input::Key,
