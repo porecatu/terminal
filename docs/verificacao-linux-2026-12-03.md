@@ -23,7 +23,7 @@ Terceira rodada de verificação no Linux, depois da de 2026-12-01 e da de 2026-
 | 4a | KDE: tela de configurações modal (clique e `Alt+Tab`) | idem | **Passou** | idem |
 | 4a | KDE: fonte do chrome lida do `kdeglobals` | idem | **Passou** (razão de tamanho confere) | idem |
 | 4a | KDE: escala fracionária | idem, 1,25 | **Passou** | idem |
-| 4b | GNOME 48 headless, regressão | — | **Não executado nesta rodada** | Seção "O que não foi feito" |
+| 4b | GNOME 48 headless, regressão | `gnome-shell` 48.7 `--headless` privado, entrada e captura pelo Mutter, Wayland nativo e Xwayland | **Passou**, sem defeito do app; o clique direto na janela de terminal sob a tela acoplada e o descarte de ponteiro **não** foram vistos | [verificacao-linux-2026-12-03-gnome.md](verificacao-linux-2026-12-03-gnome.md) |
 | 4c | i3 (X11), regressão com `picom` | i3 de rascunho em Xephyr aninhado no KWin virtual (sem GPU), `picom` em `xrender` ligado e desligado | **Passou** nos itens 1 a 5, sem defeito do app; **não** é o i3 real do dono, e o cursor do botão de fechar do editor não foi verificado | [verificacao-linux-2026-12-03-i3.md](verificacao-linux-2026-12-03-i3.md) |
 | 4d | Outro gerenciador de mosaico (sway real, bspwm) | — | **Não executado**; `bspwm` e `grim` não estão instalados | idem |
 | 4e | Teclas mortas, `Compose`, IME (`ibus`, `fcitx5`) | — | **Não executado** | idem |
@@ -153,7 +153,7 @@ AT-SPI num barramento **privado** (`IsEnabled = true` só nele), lido por `pyats
 
 Estes itens **não foram executados**; nenhum está verificado. Cada um precisa do que está dito.
 
-- **4b, GNOME 48 headless:** precisa montar o `gnome-shell --headless` com o procedimento das descobertas (RemoteDesktop/ScreenCast do Mutter, captura por PipeWire). Não foi montado.
+- **4b, GNOME 48 headless:** foi **executado depois**, no mesmo dia, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-gnome.md](verificacao-linux-2026-12-03-gnome.md). Segue sem ver a sessão GNOME física, o descarte de ponteiro na janela de terminal sob a tela e o pisca do editor de perfil no X11.
 - **4c, i3 (X11) com e sem `picom`:** foi **executado depois**, no mesmo dia, num Xephyr aninhado no KWin virtual, e deixou de estar aqui: ver [verificacao-linux-2026-12-03-i3.md](verificacao-linux-2026-12-03-i3.md). Segue sem ver o i3 real do dono, o `picom` com `glx`, o caminho com GPU no X11 e o destaque em escala 1,33 e 2,0.
 - **4d, sway real ou bspwm:** o `sway` está instalado, mas só rodaria aninhado (o enunciado pede não aninhado em i3; o `headless` do `wlroots` não tem captura sem `grim`, não instalado). `bspwm` não está instalado. Instalar pacote exige aprovação.
 - **4e, teclado e IME:** `ibus` e `orca` existem; `fcitx5` não está instalado. Não foi feito.

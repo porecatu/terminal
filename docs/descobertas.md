@@ -344,6 +344,13 @@ Achadas em 2026-12-01, verificando o v1 e os recursos fora de fase no X11 (Debia
 - **Para ter onde soltar uma aba e destacá-la num i3 que ladrilha tudo, ponha as janelas do app em flutuante** (`i3-msg '[id=<n>] floating enable, resize set 560 560, move position X Y'`); sem área vazia, soltar no corpo de outra janela só cancela.
 - **A escala 2,0 em duas janelas ladrilhadas de 640 px físicos (320 lógicos) estreita a barra de abas ao ponto de mostrar só um pedaço da aba** (sem rótulo, com as setas de rolagem). É o estreitamento esperado; para o rótulo aparecer, a janela precisa de mais largura.
 
+**GNOME 48 headless: regressão (2026-12-03, [relatório](verificacao-linux-2026-12-03-gnome.md))**
+
+- **O Xwayland do `gnome-shell` privado sobe sob demanda** (processo filho do `gnome-shell`, `:2` aqui) quando o primeiro cliente X conecta, com `XAUTHORITY=$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*`. Para ver o app no X11 do GNOME: `WINIT_UNIX_BACKEND=x11`, `unset WAYLAND_DISPLAY`, `DISPLAY` e `XAUTHORITY` dele.
+- **Com a tela de configurações aberta, a janela de terminal fica inteira atrás dela**: o Mutter acopla o diálogo modal ao pai (arrastar a tela leva o terminal junto) e a tela (900×640) cobre a janela (800×600). Não há onde clicar na janela de terminal; para testar o foco, use a visão geral (`Super`) e o dock, e `Alt+Tab`. O `gsettings get org.gnome.mutter attach-modal-dialogs` do ambiente de rascunho dizia `false` e o acoplamento aconteceu mesmo assim; não investigado.
+- **Janela coberta com saída intensa:** `sleep 25; yes | head -n 400000; echo FIM` digitado no terminal, e só então a janela por cima (segunda instância maximizada, tela de configurações ou editor de perfil). 400 mil linhas levam poucos segundos no Haswell, então o clique na janela de cima cai perto do fim da saída; o que se prova é que o app não congela nem morre e que a janela mostra o estado final ao reaparecer, não que ficou responsivo no meio.
+- **Na primeira subida o GNOME mostra o diálogo de boas-vindas e a visão geral por cima das janelas:** dispense ("Pular") e saia da visão geral antes de capturar.
+
 ## Apêndice A — Armadilhas conhecidas (texto completo)
 
 Anotadas aqui porque custam horas quando descobertas na marra:
