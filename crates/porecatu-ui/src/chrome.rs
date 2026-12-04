@@ -283,7 +283,7 @@ pub fn paint(
     // resolved, or resolved to the app icon -- draws `app_icon`.
     pinned_icons: &HashMap<TabId, IconTexture>,
     // PRD-024, ADR-0096 §6: the task manager is open **in this window**; the
-    // app menu button is painted "on" (pressed background, inset shadow).
+    // app menu button is painted "on" (pressed background, black ring).
     app_menu_on: bool,
     // PRD-025 RF-25.12, ADR-0108 §4: how many phones have an open session. `0`
     // is the bar of before; from `1` the zone has the third button, and from
@@ -1203,87 +1203,15 @@ fn zone_button_background(
     }
 }
 
-/// Layers of the inner shadow of the "on" app menu button (ADR-0097, which
-/// revises ADR-0096 §6 after the owner's visual review): `(depth, alpha)`.
-/// The depths are the `offset_y` of [`SHADOW_LAYERS`] (1, 2, 3 px), so both
-/// shadows of the chrome keep one light; the alphas are **twice** those of
-/// [`SHADOW_LAYERS`], because the owner asked for a more opaque shadow (the
-/// top row goes from about 0.29 to about 0.52 of black). Documented in the
-/// visual specification (§1.7 and §2.2 item 0); no TOML key, like
-/// [`SHADOW_LAYERS`].
-pub(crate) const INSET_SHADOW_LAYERS: [(f32, f64); 3] = [(1.0, 0.32), (2.0, 0.20), (3.0, 0.12)];
-
-/// Inner shadow of the "on" app menu button (ADR-0096 §6, revised by
-/// ADR-0097): the sibling of [`push_shadow`]. Each layer `(depth, alpha)` of
-/// [`INSET_SHADOW_LAYERS`] is a black band `depth` px deep along the **top**
-/// edge, the **top-left arc** and the **left** edge, drawn as three
-/// non-overlapping clipped pieces:
-///
-/// 1. the corner square (`radius` × `radius` at the top left): the button's
-///    `RoundedQuad` with a transparent fill and a black **border** of
-///    `depth`, which `quad.wgsl` paints as the ring inside the outline -- so
-///    the band follows the curvature of the corner;
-/// 2. the top strip to the right of that square (`depth` tall): the button's
-///    `RoundedQuad` filled black, which also follows the top of the top-right
-///    corner;
-/// 3. the left strip below that square (`depth` wide), likewise.
-///
-/// At the edges of the corner square the ring is exactly a straight band of
-/// `depth`, so the three pieces meet without a seam or a doubled pixel. The
-/// layers overlap from the edge inward, so the outermost pixels get the three
-/// layers, the next two and the third one: a 3 px gradient toward the top and
-/// left edges, as a button lit from the top left.
-pub(crate) fn push_inset_shadow(out: &mut Vec<Primitive>, rect: Rect, radius: f32) {
-    // A corner wider than the button would make the strips negative.
-    let corner = radius.clamp(0.0, rect.width.min(rect.height));
-    for (depth, alpha) in INSET_SHADOW_LAYERS {
-        let black = Color {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: alpha,
-        };
-        if corner > 0.0 {
-            out.push(Primitive::PushClip(Rect {
-                x: rect.x,
-                y: rect.y,
-                width: corner,
-                height: corner,
-            }));
-            out.push(Primitive::RoundedQuad(RoundedQuad {
-                rect,
-                radius,
-                color: palette::TRANSPARENT,
-                border_color: black,
-                border_width: depth,
-            }));
-            out.push(Primitive::PopClip);
-        }
-        let top = Rect {
-            x: rect.x + corner,
-            y: rect.y,
-            width: rect.width - corner,
-            height: depth,
-        };
-        let left = Rect {
-            x: rect.x,
-            y: rect.y + corner,
-            width: depth,
-            height: rect.height - corner,
-        };
-        for strip in [top, left] {
-            out.push(Primitive::PushClip(strip));
-            out.push(Primitive::RoundedQuad(RoundedQuad {
-                rect,
-                radius,
-                color: black,
-                border_color: palette::TRANSPARENT,
-                border_width: 0.0,
-            }));
-            out.push(Primitive::PopClip);
-        }
-    }
-}
+/// Border of the "on" app menu button (ADR-0127, which replaces the inner
+/// shadow of ADR-0097): a black ring inside the outline, `ON_BUTTON_BORDER_WIDTH`
+/// px wide, with the alpha of the outermost layer of the old inner shadow
+/// (`.32`). It is the border of the button's own `RoundedQuad`, so it follows
+/// the corner with no clip and no piece to line up at a fractional scale.
+/// Documented in the visual specification (§1.2 and §2.2 item 0); no TOML key,
+/// like [`SHADOW_LAYERS`].
+pub(crate) const ON_BUTTON_BORDER_WIDTH: f32 = 1.0;
+pub(crate) const ON_BUTTON_BORDER_ALPHA: f64 = 0.32;
 
 /// Botão de menu do app: o ícone do app centrado num quadrado sem fundo,
 /// borda nem sombra em repouso -- o comportamento do botão de configurações
@@ -1292,10 +1220,11 @@ pub(crate) fn push_inset_shadow(out: &mut Vec<Primitive>, rect: Rect, radius: f3
 /// quadrado (`app_menu_button_size`), então o fundo revelado é ele inteiro.
 /// `app_icon` ausente: só o fundo revelado.
 ///
-/// `on` (PRD-024, ADR-0096 §6): the task manager is open in this window. The
-/// background is the pressed one, fixed ([`zone_button_background`]); then
-/// [`push_inset_shadow`]; then the icon on top, with no offset. Hover and
-/// click do not change the drawing. With `on == false` it is the drawing of
+/// `on` (PRD-024, ADR-0096 §6, ADR-0127): the task manager is open in this
+/// window. A single `RoundedQuad`: the pressed background, fixed
+/// ([`zone_button_background`]), with the black ring of
+/// [`ON_BUTTON_BORDER_WIDTH`] / [`ON_BUTTON_BORDER_ALPHA`]; then the icon on
+/// top, with no offset. Hover and click do not change the drawing. With `on == false` it is the drawing of
 /// the 2026-11-06 revision of ADR-0079, unchanged.
 fn paint_app_menu_button(
     rect: Rect,
@@ -1306,16 +1235,26 @@ fn paint_app_menu_button(
     pal: &ResolvedPalette,
     out: &mut Vec<Primitive>,
 ) {
+    let (border_color, border_width) = if on {
+        (
+            Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: ON_BUTTON_BORDER_ALPHA,
+            },
+            ON_BUTTON_BORDER_WIDTH,
+        )
+    } else {
+        (palette::TRANSPARENT, 0.0)
+    };
     out.push(Primitive::RoundedQuad(RoundedQuad {
         rect,
         radius: style.tab_corner_radius,
         color: zone_button_background((hovered, pressed), on, pal),
-        border_color: palette::TRANSPARENT,
-        border_width: 0.0,
+        border_color,
+        border_width,
     }));
-    if on {
-        push_inset_shadow(out, rect, style.tab_corner_radius);
-    }
     if let Some(image) = app_icon {
         let side = style.icon_em_size;
         let icon_rect = Rect {
@@ -3037,8 +2976,8 @@ mod tests {
     }
 
     /// The `RoundedQuad` the app menu button paints for a (hover, pressed):
-    /// the background, i.e. the **first** quad (the "on" state adds inset
-    /// shadow quads after it).
+    /// the background, i.e. the **first** quad (the "on" state keeps it the first
+    /// quad too, with a border).
     fn app_menu_quad(hovered: bool, pressed: bool) -> (RoundedQuad, Vec<Primitive>) {
         app_menu_quad_state(hovered, pressed, false)
     }
@@ -3070,112 +3009,7 @@ mod tests {
     }
 
     #[test]
-    fn the_inset_shadow_is_three_layers_on_the_top_and_left_edges() {
-        let rect = tab_bar::app_menu_button_rect(&TabBarStyle::DEFAULT, false);
-        let mut out = Vec::new();
-        let radius = 9.0;
-        push_inset_shadow(&mut out, rect, radius);
-        // Per layer: corner ring, top strip, left strip, each
-        // (PushClip, quad, PopClip).
-        assert_eq!(out.len(), INSET_SHADOW_LAYERS.len() * 9);
-        for (layer, (depth, alpha)) in INSET_SHADOW_LAYERS.iter().enumerate() {
-            let clips = [
-                Rect {
-                    x: rect.x,
-                    y: rect.y,
-                    width: radius,
-                    height: radius,
-                },
-                Rect {
-                    x: rect.x + radius,
-                    y: rect.y,
-                    width: rect.width - radius,
-                    height: *depth,
-                },
-                Rect {
-                    x: rect.x,
-                    y: rect.y + radius,
-                    width: *depth,
-                    height: rect.height - radius,
-                },
-            ];
-            for (piece, want) in clips.iter().enumerate() {
-                let start = layer * 9 + piece * 3;
-                let chunk = &out[start..start + 3];
-                let Primitive::PushClip(clip) = &chunk[0] else {
-                    panic!("each piece opens with its clip");
-                };
-                assert_eq!(clip, want, "layer {layer}, piece {piece}");
-                let Primitive::RoundedQuad(quad) = &chunk[1] else {
-                    panic!("then the quad with the size and radius of the button");
-                };
-                assert_eq!(quad.rect, rect);
-                assert_eq!(quad.radius, radius);
-                let shadow = if piece == 0 {
-                    // The corner is the ring inside the outline: transparent
-                    // fill, black border of `depth`, so it follows the arc.
-                    assert_eq!(quad.color.a, 0.0, "corner fill is transparent");
-                    assert_eq!(quad.border_width, *depth);
-                    quad.border_color
-                } else {
-                    assert_eq!(quad.border_width, 0.0);
-                    quad.color
-                };
-                assert_eq!(shadow.a, *alpha);
-                assert_eq!((shadow.r, shadow.g, shadow.b), (0.0, 0.0, 0.0), "black");
-                assert!(matches!(chunk[2], Primitive::PopClip));
-            }
-        }
-    }
-
-    /// The three pieces tile the top-left band without overlapping: the
-    /// corner square ends where the strips begin.
-    #[test]
-    fn the_inset_shadow_pieces_do_not_overlap() {
-        let rect = tab_bar::app_menu_button_rect(&TabBarStyle::DEFAULT, false);
-        let mut out = Vec::new();
-        push_inset_shadow(&mut out, rect, 6.0);
-        let clips: Vec<Rect> = out[..9]
-            .iter()
-            .filter_map(|p| match p {
-                Primitive::PushClip(r) => Some(*r),
-                _ => None,
-            })
-            .collect();
-        let overlaps = |a: &Rect, b: &Rect| {
-            a.x < b.x + b.width
-                && b.x < a.x + a.width
-                && a.y < b.y + b.height
-                && b.y < a.y + a.height
-        };
-        assert!(!overlaps(&clips[0], &clips[1]));
-        assert!(!overlaps(&clips[0], &clips[2]));
-        assert!(!overlaps(&clips[1], &clips[2]));
-    }
-
-    /// A square button (radius 0) has no corner ring, only the two strips.
-    #[test]
-    fn the_inset_shadow_of_a_square_button_has_no_corner_piece() {
-        let rect = tab_bar::app_menu_button_rect(&TabBarStyle::DEFAULT, false);
-        let mut out = Vec::new();
-        push_inset_shadow(&mut out, rect, 0.0);
-        assert_eq!(out.len(), INSET_SHADOW_LAYERS.len() * 6);
-    }
-
-    /// ADR-0097: same light as the outer shadow (depths = `offset_y` of
-    /// `SHADOW_LAYERS`), twice as opaque.
-    #[test]
-    fn the_inset_shadow_keeps_the_depths_and_doubles_the_alphas_of_the_outer_one() {
-        for ((depth, alpha), (_spread, offset_y, outer_alpha)) in
-            INSET_SHADOW_LAYERS.iter().zip(SHADOW_LAYERS.iter())
-        {
-            assert_eq!(depth, offset_y);
-            assert!((alpha - 2.0 * outer_alpha).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn the_app_menu_button_on_is_pressed_background_inset_shadow_and_icon_on_top() {
+    fn the_app_menu_button_on_is_one_quad_with_pressed_background_black_ring_and_icon_on_top() {
         let pal = default_palette();
         let style = TabBarStyle::DEFAULT;
         let rect = tab_bar::app_menu_button_rect(&style, false);
@@ -3183,18 +3017,24 @@ mod tests {
         assert_eq!(background.color, pal.window_button_pressed_bg);
         assert_eq!(background.rect, rect);
         assert_eq!(background.radius, style.tab_corner_radius);
-        assert_eq!(background.border_width, 0.0);
+        // The ring is the quad's own border: it follows the corner, with no
+        // clip and no extra piece (ADR-0127).
+        assert_eq!(background.border_width, ON_BUTTON_BORDER_WIDTH);
+        assert_eq!(background.border_color.a, ON_BUTTON_BORDER_ALPHA);
+        assert_eq!(
+            (
+                background.border_color.r,
+                background.border_color.g,
+                background.border_color.b
+            ),
+            (0.0, 0.0, 0.0),
+            "black"
+        );
 
-        // Background, then 3 layers x 3 pieces (corner, top, left) x
-        // (PushClip, RoundedQuad, PopClip), then the icon -- no offset.
-        assert_eq!(out.len(), 1 + INSET_SHADOW_LAYERS.len() * 9 + 1);
-        let mut shadow = Vec::new();
-        push_inset_shadow(&mut shadow, rect, style.tab_corner_radius);
-        for (got, want) in out[1..out.len() - 1].iter().zip(&shadow) {
-            assert_eq!(format!("{got:?}"), format!("{want:?}"));
-        }
+        // The quad, then the icon -- no offset.
+        assert_eq!(out.len(), 2);
         let Some(Primitive::Image { rect: icon, .. }) = out.last() else {
-            panic!("o ícone vem por último, sobre a sombra");
+            panic!("o ícone vem por último, sobre o fundo");
         };
         assert_eq!(icon.x + icon.width / 2.0, rect.x + rect.width / 2.0);
         assert_eq!(icon.y + icon.height / 2.0, rect.y + rect.height / 2.0);

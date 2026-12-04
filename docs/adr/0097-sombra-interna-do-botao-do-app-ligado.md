@@ -1,6 +1,6 @@
 # ADR-0097 — Sombra interna do botão do app ligado: mais opaca, nas bordas de cima e esquerda
 
-**Status:** Aceito
+**Status:** Superseded by [ADR-0127](0127-borda-do-botao-do-app-ligado.md)
 **Data:** 2026-11-10
 **Relacionados:** [ADR-0028](0028-o-binario-como-referencia-visual.md), [ADR-0032](0032-interface-do-v1-fechada.md), [ADR-0079](0079-botao-de-menu-do-app.md), [ADR-0096](0096-anatomia-do-gerenciador-de-tarefas.md), [PRD-024](../prd/prd-024-gerenciador-de-tarefas.md)
 **Supersedes:** ADR-0096 §6 item 2 (**parcial**: a sombra interna ganha alfas próprios, o dobro dos de `SHADOW_LAYERS`, e passa a ter também a borda esquerda; o fundo pressionado fixo, o ícone por cima e o comportamento de hover e clique não mudam)
