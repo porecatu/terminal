@@ -30,7 +30,7 @@ tokio-tungstenite = { version = "=0.30.0", default-features = false, features = 
 # ADR-0104 §1: provedor de criptografia `ring`, o mesmo do `russh` e do Relay.
 # Sem `aws-lc-rs` (exige NASM no Windows): `cargo tree -i aws-lc-rs` tem de
 # nao achar o pacote.
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "=0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 # ADR-0104 §1: confiar nos certificados do sistema operacional (decisao do dono).
 rustls-native-certs = "=0.8.5"
 # ADR-0104 §1: assinatura do registro no relay, que o crate de protocolo nao
