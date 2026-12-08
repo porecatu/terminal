@@ -22,8 +22,13 @@ pub(crate) enum Gate {
     Pass,
     /// A modalidade é lógica (macOS, Wayland, X11: o SO não desabilita a tela):
     /// o evento é descartado e nada muda no rascunho. Um clique, além disso,
-    /// traz o editor para a frente.
-    Discard { bring_editor_to_front: bool },
+    /// traz o editor para a frente. `show_arrow`: o ponteiro andou sobre a tela
+    /// bloqueada, e ela mostra a seta em vez de ficar com o ícone que tinha ao
+    /// ser bloqueada (no Windows o SO desabilitado já mostra a seta).
+    Discard {
+        bring_editor_to_front: bool,
+        show_arrow: bool,
+    },
 }
 
 /// Com o editor aberto, a tela descarta todo input de teclado e de mouse. No
@@ -35,6 +40,7 @@ pub(crate) fn gate(editor_open: bool, input: Input) -> Gate {
     }
     Gate::Discard {
         bring_editor_to_front: input == Input::MousePress,
+        show_arrow: input == Input::MouseMove,
     }
 }
 
@@ -108,10 +114,25 @@ mod tests {
             assert_eq!(
                 gate(true, input),
                 Gate::Discard {
-                    bring_editor_to_front: input == Input::MousePress
+                    bring_editor_to_front: input == Input::MousePress,
+                    show_arrow: input == Input::MouseMove,
                 },
                 "{input:?}"
             );
+        }
+    }
+
+    #[test]
+    fn only_a_pointer_move_asks_for_the_arrow() {
+        for input in INPUTS {
+            let arrow = matches!(
+                gate(true, input),
+                Gate::Discard {
+                    show_arrow: true,
+                    ..
+                }
+            );
+            assert_eq!(arrow, input == Input::MouseMove, "{input:?}");
         }
     }
 

@@ -1669,6 +1669,10 @@ struct WindowState {
     /// O press foi de um overlay (armou ou fechou/focou): o release
     /// correspondente não chega ao terminal.
     overlay_press_consumed: bool,
+    /// The arrow is already showing over this window while the settings screen
+    /// blocks it (ADR-0124): set once by `show_blocked_cursor`, cleared when the
+    /// screen opens or closes (`set_terminal_windows_enabled`).
+    blocked_cursor_shown: bool,
     click_tracker: ClickTracker,
     /// Modo de captura do ADR-0008 passo 1 -- rename inline (RF-1.8).
     rename: RenameState,
@@ -3067,6 +3071,7 @@ impl WindowState {
             pressed_bar_button: None,
             armed_overlay: None,
             overlay_press_consumed: false,
+            blocked_cursor_shown: false,
             click_tracker: ClickTracker::default(),
             rename: RenameState::Idle,
             scroll_offset: 0.0,
@@ -7485,6 +7490,16 @@ impl WindowState {
             view.hover = None;
         }
         self.window.request_redraw();
+    }
+
+    /// The arrow over a window the settings screen blocks (ADR-0124): the gate
+    /// discards its pointer moves, so nothing else would replace the icon it
+    /// had (a hand over a button, a resize arrow). Set once, not on every move.
+    fn show_blocked_cursor(&mut self) {
+        if !self.blocked_cursor_shown {
+            self.blocked_cursor_shown = true;
+            self.window.set_cursor(CursorIcon::Default);
+        }
     }
 
     /// `y` físico está dentro da faixa da barra de abas (topo da janela).
@@ -12010,6 +12025,14 @@ impl App {
             let ids: Vec<WindowId> = self.windows.keys().copied().collect();
             for id in ids {
                 self.release_window_input(id);
+                // The pointer may rest on a window with the icon of what it
+                // clicked (the settings button's hand): no move comes to
+                // replace it. On Windows the OS shows the arrow itself.
+                if !cfg!(windows)
+                    && let Some(state) = self.windows.get_mut(&id)
+                {
+                    state.show_blocked_cursor();
+                }
             }
             self.request_redraw_terminal_windows();
             // The paired devices are the host's list, kept by the process.
@@ -12064,7 +12087,11 @@ impl App {
     /// `EnableWindow` do SO: clicar numa janela desabilitada pisca a de
     /// configurações em vez de agir. Nas outras plataformas não há
     /// equivalente no `winit`, e elas continuam como antes.
-    fn set_terminal_windows_enabled(&self, enabled: bool) {
+    fn set_terminal_windows_enabled(&mut self, enabled: bool) {
+        // The arrow over a blocked window is set once per block (ADR-0124).
+        for state in self.windows.values_mut() {
+            state.blocked_cursor_shown = false;
+        }
         #[cfg(windows)]
         {
             use winit::platform::windows::WindowExtWindows;
@@ -13211,6 +13238,7 @@ impl ApplicationHandler<Wakeup> for App {
         {
             if cursor_left && let Some(state) = self.windows.get_mut(&window_id) {
                 state.cursor_left();
+                state.show_blocked_cursor();
             }
             if bring_modal_to_front && let Some(settings) = &self.settings {
                 settings.bring_modal_to_front();

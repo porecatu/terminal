@@ -20,7 +20,9 @@ pub(crate) enum Gate {
     /// top -- the profile editor, or else the settings screen -- is brought to
     /// the front instead, as the OS does on Windows when the disabled window is
     /// clicked. `cursor_left`: the pointer moved over the blocked window, and
-    /// the hover it would light is put out instead.
+    /// the hover it would light is put out instead, and the arrow is shown in
+    /// place of the icon the window had when it was blocked (on Windows the
+    /// disabled window already shows it).
     Discard {
         bring_modal_to_front: bool,
         cursor_left: bool,

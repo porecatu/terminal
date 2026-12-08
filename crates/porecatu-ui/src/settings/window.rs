@@ -277,6 +277,9 @@ pub(crate) struct SettingsWindow {
     profile_editor: Option<ProfileEditorWindow>,
     /// ADR-0110: the mask over this screen while the profile editor blocks it.
     modal_mask: crate::modal_mask::ModalMask,
+    /// The arrow is already showing over this screen while the profile editor
+    /// blocks it (see `show_blocked_cursor`).
+    blocked_cursor_shown: bool,
     /// Um editor que a tela pediu e `App` ainda não abriu: criar a janela do SO
     /// precisa do `event_loop` e do `GpuContext`, que a tela não tem.
     editor_request: Option<ProfileEditor>,
@@ -350,6 +353,7 @@ impl SettingsWindow {
             config_path,
             profile_editor: None,
             modal_mask: crate::modal_mask::ModalMask::default(),
+            blocked_cursor_shown: false,
             editor_request: None,
             last_profile_click: None,
             token: {
@@ -419,6 +423,10 @@ impl SettingsWindow {
     pub(crate) fn attach_profile_editor(&mut self, editor: ProfileEditorWindow) {
         self.set_enabled(false);
         self.profile_editor = Some(editor);
+        // The pointer may rest on the screen with the icon of what it clicked
+        // (the pencil, a text field): no move comes to replace it.
+        self.blocked_cursor_shown = false;
+        self.show_blocked_cursor();
         self.hovered = None;
         self.hover.dismiss();
         self.window.request_redraw();
@@ -431,6 +439,7 @@ impl SettingsWindow {
     pub(crate) fn close_profile_editor(&mut self) {
         self.set_enabled(true);
         self.profile_editor = None;
+        self.blocked_cursor_shown = false;
         self.editor_request = None;
         self.window.request_redraw();
     }
@@ -507,17 +516,31 @@ impl SettingsWindow {
 
     /// Descarta o evento de entrada se o editor está aberto (§2). `true` quando
     /// descartou; um clique, antes, traz o editor para a frente.
-    fn discards(&self, input: editor_modal::Input) -> bool {
+    fn discards(&mut self, input: editor_modal::Input) -> bool {
         match editor_modal::gate(self.profile_editor.is_some(), input) {
             editor_modal::Gate::Pass => false,
             editor_modal::Gate::Discard {
                 bring_editor_to_front,
+                show_arrow,
             } => {
                 if bring_editor_to_front && let Some(editor) = &self.profile_editor {
                     editor.bring_to_front();
                 }
+                if show_arrow {
+                    self.show_blocked_cursor();
+                }
                 true
             }
+        }
+    }
+
+    /// The arrow over the screen while the profile editor blocks it, set once
+    /// (`blocked_cursor_shown`) and not on every pointer move: the screen
+    /// discards the move, so nothing else would replace the pointer it had.
+    fn show_blocked_cursor(&mut self) {
+        if !self.blocked_cursor_shown {
+            self.blocked_cursor_shown = true;
+            self.window.set_cursor(CursorIcon::Default);
         }
     }
 
