@@ -1098,8 +1098,16 @@ mod tests {
                 (center_x - 0.5).abs() < 0.02,
                 "desenho de `{name}` nao e centrado na em em X: {center_x}"
             );
+            // Unica excecao: o `monitor-smartphone` desce
+            // `MONITOR_SMARTPHONE_DROP_EM` abaixo do centro, e quem o centra
+            // compensa (`icon.rs`).
+            let expected_y = if name == "monitor-smartphone" {
+                0.5 - crate::icon::MONITOR_SMARTPHONE_DROP_EM
+            } else {
+                0.5
+            };
             assert!(
-                (center_y_above_baseline - 0.5).abs() < 0.02,
+                (center_y_above_baseline - expected_y).abs() < 0.02,
                 "desenho de `{name}` nao e centrado na em em Y: {center_y_above_baseline}"
             );
         }

@@ -144,7 +144,7 @@ pub const ARROW_DOWN: Icon = Icon {
 
 /// Todos os ícones nomeados, com o nome do catálogo -- é o que os testes
 /// varrem para pegar glyph ausente ou tamanho de desenho desatualizado.
-pub const ALL: [(&str, Icon); 17] = [
+pub const ALL: [(&str, Icon); 20] = [
     ("x", X),
     ("plus", PLUS),
     ("chevron-right", CHEVRON_RIGHT),
@@ -161,6 +161,9 @@ pub const ALL: [(&str, Icon); 17] = [
     ("pencil", PENCIL),
     ("app-window", APP_WINDOW),
     ("smartphone", SMARTPHONE),
+    ("monitor", MONITOR),
+    ("monitor-dot", MONITOR_DOT),
+    ("monitor-smartphone", MONITOR_SMARTPHONE),
     ("trash-2", TRASH),
 ];
 
@@ -243,6 +246,47 @@ pub const SMARTPHONE: Icon = Icon {
     ink_width_em: 0.670,
     ink_height_em: 0.920,
 };
+
+/// `monitor` -- a aba comum no grupo colapsado (PRD-001 RF-2.13). O codepoint
+/// vem do `cmap` do `Lucide.ttf` embutido (glifo `monitor`).
+pub const MONITOR: Icon = Icon {
+    glyph: "\u{e11d}",
+    ink_width_em: 0.918,
+    ink_height_em: 0.832,
+};
+
+/// `monitor-dot` -- a aba com atividade ou campainha pendente no grupo
+/// colapsado. O codepoint vem do `cmap` do `Lucide.ttf` embutido (glifo
+/// `monitor-dot`).
+pub const MONITOR_DOT: Icon = Icon {
+    glyph: "\u{e483}",
+    ink_width_em: 0.917,
+    ink_height_em: 0.832,
+};
+
+/// `monitor-smartphone` -- a aba vista por um celular no grupo colapsado
+/// (ADR-0112). O codepoint vem do `cmap` do `Lucide.ttf` embutido (glifo
+/// `monitor-smartphone`).
+pub const MONITOR_SMARTPHONE: Icon = Icon {
+    glyph: "\u{e3a2}",
+    ink_width_em: 0.917,
+    ink_height_em: 0.833,
+};
+
+/// Quanto o desenho de `monitor-smartphone` fica **abaixo** do centro da em,
+/// em múltiplos de `size_px` (medido: o centro vertical da tinta cai em
+/// 0.4575 em acima da baseline, não em 0.5 -- os outros ícones da face são
+/// centrados, este não, porque o celular encosta no pé do monitor). Quem o
+/// centra numa caixa sobe a origem por `MONITOR_SMARTPHONE_DROP_EM * size_px`,
+/// senão ele aparece ~0.7 px mais baixo que o `monitor` ao lado.
+pub const MONITOR_SMARTPHONE_DROP_EM: f32 = 0.0425;
+
+/// A maior largura de desenho entre os três ícones de aba do grupo
+/// colapsado. A pílula reserva este valor para cada aba, e não o do ícone
+/// que está sendo mostrado: trocar `monitor` por `monitor-dot` ou
+/// `monitor-smartphone` não pode mudar a largura da pílula (mesma lição do
+/// [`WIDEST_CARET_INK_EM`]).
+pub const WIDEST_COLLAPSED_TAB_INK_EM: f32 = MONITOR.ink_width_em;
 
 /// `trash-2` -- botão de apagar o token guardado do grupo "Acesso remoto" da
 /// tela de configurações, ao lado do campo do token. O codepoint vem do `cmap`

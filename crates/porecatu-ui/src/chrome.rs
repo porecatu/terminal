@@ -29,7 +29,7 @@
 //! continua fora de escopo.
 //!
 //! Desde a F3 etapa 4, grupo colapsado não desenha abas (o layout já não as
-//! gera, ver `tab_bar.rs`) e a pílula ganha um ponto por aba (RF-2.16), o da
+//! gera, ver `tab_bar.rs`) e a pílula ganha um ícone por aba (RF-2.16, ADR-0128), o da
 //! aba com atividade pintado aqui com as cores de `Indicator` da seção 2.17. Clique na
 //! pílula (`group.toggle_collapse`, RF-2.13) e duplo clique (editor, F3
 //! etapa 5) são wiring de `lib.rs`, fora desta função de pintura pura.
@@ -76,7 +76,8 @@ use crate::pinned_icon::{self, IconTexture};
 use crate::rename::RenameState;
 use crate::selection::Selection;
 use crate::tab_bar::{
-    self, GroupPillRect, Indicator, Overflow, PILL_NAME_FONT, TabBarLayout, TabBarStyle,
+    self, CollapsedTabIcon, GroupPillRect, Indicator, Overflow, PILL_NAME_FONT, TabBarLayout,
+    TabBarStyle,
 };
 
 /// Fonte dos ícones da barra (fechar, nova aba, chevron): a face Lucide
@@ -1754,9 +1755,9 @@ mod label_color_tests {
 }
 
 /// Rótulo de grupo (espec §2.4, divergente): só o nome e, com o grupo
-/// colapsado, um ponto por aba escondida à direita dele. Sem fundo nem
+/// colapsado, um ícone por aba escondida à direita dele. Sem fundo nem
 /// borda (experimento visual): quem dá a cor do grupo é a cápsula atrás.
-/// Texto e pontos usam `pal.group_new_tab_icon` -- o mesmo escuro do "+" do
+/// Texto e ícones usam `pal.group_new_tab_icon` -- o mesmo escuro do "+" do
 /// grupo, pela mesma razão: sobre a cor cheia do grupo o claro perde
 /// contraste.
 #[allow(clippy::too_many_arguments)]
@@ -1785,28 +1786,31 @@ fn paint_group_pill(
         size_px: name_font_size,
         color: pal.group_new_tab_icon,
     }));
-    // Um ponto por aba colapsada (`dot_count` é 0 com o grupo expandido); o
-    // da aba com atividade/campainha leva a cor do indicador.
-    for i in 0..pill.dot_count {
-        let dot_color = match pill.dot_indicators.get(i).copied().flatten() {
-            Some(Indicator::Activity) => pal.activity_indicator,
-            Some(Indicator::Bell) => pal.bell_indicator,
-            None => pal.group_new_tab_icon,
+    // Um ícone por aba colapsada (`icons` é vazio com o grupo expandido):
+    // `monitor`, `monitor-dot` na cor do indicador quando há atividade ou
+    // campainha, ou `monitor-smartphone` quando um celular vê a aba.
+    let em = tab_bar::collapsed_icon_em(style);
+    for (i, kind) in pill.icons.iter().enumerate() {
+        let (icon, color) = match kind {
+            CollapsedTabIcon::Plain => (icon::MONITOR, pal.group_new_tab_icon),
+            CollapsedTabIcon::Unread(Indicator::Activity) => {
+                (icon::MONITOR_DOT, pal.activity_indicator)
+            }
+            CollapsedTabIcon::Unread(Indicator::Bell) => (icon::MONITOR_DOT, pal.bell_indicator),
+            // The Acento of the connected-devices button (`dialog_focus_ring`).
+            CollapsedTabIcon::Remote => (icon::MONITOR_SMARTPHONE, pal.dialog_focus_ring),
         };
-        out.push(Primitive::RoundedQuad(RoundedQuad {
-            rect: shift(
-                Rect {
-                    x: pill.dots_origin.0 + i as f32 * (style.indicator_dot_size + style.tab_gap),
-                    y: pill.dots_origin.1,
-                    width: style.indicator_dot_size,
-                    height: style.indicator_dot_size,
-                },
-                dx,
-            ),
-            radius: style.indicator_dot_size / 2.0,
-            color: dot_color,
-            border_color: palette::TRANSPARENT,
-            border_width: 0.0,
+        let slot = shift(tab_bar::collapsed_icon_box(pill, i, style), dx);
+        let mut origin = icon.centered_origin(slot, em);
+        if *kind == CollapsedTabIcon::Remote {
+            origin.1 -= icon::MONITOR_SMARTPHONE_DROP_EM * em;
+        }
+        out.push(Primitive::Text(TextRun {
+            origin,
+            text: icon.glyph.to_owned(),
+            font: FontFace::Icon,
+            size_px: em,
+            color,
         }));
     }
 }
@@ -2737,32 +2741,91 @@ mod tests {
         assert!(border_of(loose) > 0.0);
     }
 
-    /// Colapsado: um ponto por aba, na cor do texto do rótulo; expandido,
-    /// nenhum.
+    /// Colapsado: um ícone `monitor` por aba, na cor do texto do rótulo (e
+    /// nenhum ponto); expandido, nenhum.
     #[test]
-    fn a_collapsed_group_paints_one_dot_per_tab() {
+    fn a_collapsed_group_paints_one_monitor_icon_per_tab() {
         let style = TabBarStyle::DEFAULT;
         let pal = default_palette();
         let mut ws = Workspace::new();
         let ids: Vec<TabId> = (0..3).map(|_| ws.append_tab("zsh", None)).collect();
         let group = ws.group_tabs(&ids, "srv", GroupColor::Cyan).unwrap();
 
-        let dots = |out: &[Primitive]| {
-            rounded_quads(out)
-                .iter()
-                .filter(|q| {
-                    q.rect.width == style.indicator_dot_size
-                        && q.rect.height == style.indicator_dot_size
-                        && q.color == pal.group_new_tab_icon
-                })
-                .count()
-        };
         let (_, expanded) = paint_workspace(&ws, None, None);
-        assert_eq!(dots(&expanded), 0, "expandido");
+        assert!(glyph_runs(&expanded, icon::MONITOR.glyph).is_empty());
 
         ws.collapse_group(group, true);
-        let (_, collapsed) = paint_workspace(&ws, None, None);
-        assert_eq!(dots(&collapsed), 3, "colapsado");
+        let (layout, collapsed) = paint_workspace(&ws, None, None);
+        let runs = glyph_runs(&collapsed, icon::MONITOR.glyph);
+        assert_eq!(runs.len(), 3, "colapsado");
+        assert!(runs.iter().all(|r| r.color == pal.group_new_tab_icon));
+        assert!(
+            runs.iter()
+                .all(|r| r.size_px == tab_bar::collapsed_icon_em(&style))
+        );
+        assert!(glyph_runs(&collapsed, icon::MONITOR_DOT.glyph).is_empty());
+        assert!(glyph_runs(&collapsed, icon::MONITOR_SMARTPHONE.glyph).is_empty());
+        let dots = rounded_quads(&collapsed)
+            .iter()
+            .filter(|q| q.rect.width == style.indicator_dot_size && q.radius > 0.0)
+            .filter(|q| q.rect.height == style.indicator_dot_size)
+            .count();
+        assert_eq!(dots, 0, "nenhum ponto sobrou");
+
+        // O ícone é centrado na caixa que o layout dá (altura da pílula).
+        let pill = layout.groups[0].pill.as_ref().unwrap();
+        let dx = tab_bar::track_shift(&style, false, 0);
+        let expected = icon::MONITOR.centered_origin(
+            shift(tab_bar::collapsed_icon_box(pill, 0, &style), dx),
+            tab_bar::collapsed_icon_em(&style),
+        );
+        assert_eq!(runs[0].origin, expected);
+    }
+
+    /// Colapsado, cada aba escolhe o ícone: `monitor-smartphone` se um celular
+    /// a vê (mesmo com atividade ou campainha, que o celular vence),
+    /// `monitor-dot` na cor do indicador se há novidade, `monitor` nos
+    /// demais.
+    #[test]
+    fn a_collapsed_group_picks_each_tab_icon_and_color() {
+        let style = TabBarStyle::DEFAULT;
+        let pal = default_palette();
+        let mut ws = Workspace::new();
+        let a = ws.append_tab("a", None);
+        let b = ws.append_tab("b", None);
+        let c = ws.append_tab("c", None);
+        let d = ws.append_tab("d", None);
+        ws.tab_mut(a).unwrap().mark_activity(); // vista por celular: vence
+        ws.tab_mut(b).unwrap().mark_activity();
+        ws.tab_mut(c).unwrap().mark_bell();
+        let group = ws
+            .group_tabs(&[a, b, c, d], "srv", GroupColor::Cyan)
+            .unwrap();
+        ws.collapse_group(group, true);
+
+        let viewers = HashMap::from([(a, vec!["Pixel".to_owned()])]);
+        let (_, out) = paint_viewed(&ws, &style, &viewers, None);
+
+        let remote = glyph_runs(&out, icon::MONITOR_SMARTPHONE.glyph);
+        assert_eq!(remote.len(), 1);
+        assert_eq!(
+            remote[0].color, pal.dialog_focus_ring,
+            "Acento do botão de aparelhos"
+        );
+        let dotted = glyph_runs(&out, icon::MONITOR_DOT.glyph);
+        assert_eq!(
+            dotted.iter().map(|r| r.color).collect::<Vec<_>>(),
+            vec![pal.activity_indicator, pal.bell_indicator]
+        );
+        let plain = glyph_runs(&out, icon::MONITOR.glyph);
+        assert_eq!(plain.len(), 1);
+        assert_eq!(plain[0].color, pal.group_new_tab_icon);
+        // O celular sobe a origem para compensar o desenho assimétrico.
+        let em = tab_bar::collapsed_icon_em(&style);
+        assert!(
+            (plain[0].origin.1 - remote[0].origin.1 - icon::MONITOR_SMARTPHONE_DROP_EM * em).abs()
+                < 0.001
+        );
     }
 
     /// O "x" da aba revela um quadrado no hover e outro, mais escuro, no

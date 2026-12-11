@@ -18,6 +18,13 @@ primeiro release.
 
 ### Mudado
 
+- **Grupo colapsado mostra um ícone de monitor por aba, no lugar do ponto**
+  ([ADR-0128](docs/adr/0128-icone-por-aba-no-grupo-colapsado.md)): `monitor`
+  para a aba comum, `monitor-dot` (na cor do indicador) com atividade ou
+  campainha e `monitor-smartphone` quando um celular do acesso remoto vê a aba,
+  que vence o indicador e usa o Acento do botão de aparelhos conectados. O hover
+  no ícone mostra o título da aba. A pílula não muda de largura ao trocar de
+  ícone. Aval visual do dono pendente.
 - **Dependências:** `russh` 0.65.4 → 0.66.1 (as features que a 0.65 trazia
   sempre ligadas, como ECDSA e chave com passphrase, agora são listadas uma a
   uma em `porecatu-ssh`; [ADR-0072](docs/adr/0072-cliente-ssh-embutido.md)),

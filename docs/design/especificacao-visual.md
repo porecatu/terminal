@@ -180,7 +180,7 @@ Cor de aba sem grupo: `#7b838f`.
 | **Entre grupos** | `gap: 6` (`trilha_gap`) — também o gap antes do botão de nova aba e o respiro das zonas fixas |
 | Cápsula de grupo | `padding: 3` (`wrapper_padding`). **Não** se aplica a run implícito: sem cápsula não há o que absorva o respiro, e aplicá-lo abria entre grupo e aba solta um vão maior — e sem cor — do que entre dois grupos |
 | Aba | `padding: 0 6px 0 10px`, `gap: 8` |
-| Rótulo do grupo | `padding: 0 9px 0 10px`; **8px** entre o nome e os pontos de aba colapsada e entre os pontos e a borda (`COLLAPSED_DOTS_GAP`) |
+| Rótulo do grupo | `padding: 0 9px 0 10px`; **8px** entre o nome e os ícones de aba colapsada e entre os ícones e a borda (`COLLAPSED_ICONS_GAP`) |
 | **Dentro de todo botão de ícone** | `icon_button_padding_x` **4px de cada lado** — o fechar da aba fica mais largo que alto (25×24); a altura é a do quadrado de hover (§2.5), menor que a do "+" para caber na aba de grupo. O "+" e os botões da zona fixa são quadrados, sem esse respiro: 30×30 o "+" de grupo e 40×40 os demais (§2.6, ADR-0082) |
 | **Quadro do terminal** | 6px de margem da borda da janela nos três lados que não encostam na barra, e 6px de padding entre a borda do quadro e a grade (§2.7) |
 | **Vão entre painéis** | o mesmo valor do quadro do terminal, **6px** — o divisor é esse vão e não tem valor próprio (§2.7.1) |
@@ -377,12 +377,17 @@ Da esquerda para a direita:
    o 400 da aba) em `#12151a`, sem quebra, `max-width: 140px`, truncado com
    reticências (RF-2.12). Nome completo em tooltip (seção 2.20), pelo mesmo caminho
    da aba.
-2. **Pontos de aba colapsada** — só com o grupo **colapsado**: um ponto de 6×6,
-   raio 50% (`indicator_dot_size`), por aba do grupo, em `#12151a`, com `tab_gap`
-   (4px) entre eles. **8px** entre o nome e o primeiro ponto e **8px** entre o último
-   e a borda da pílula, no lugar do padding direito (`COLLAPSED_DOTS_GAP`). Expandido
-   não há nada depois do nome além do padding. A largura cresce 10px por aba e não tem
-   teto.
+2. **Ícones de aba colapsada** ([ADR-0128](../adr/0128-icone-por-aba-no-grupo-colapsado.md),
+   que trocou o ponto de 6×6) — só com o grupo **colapsado**: um ícone Lucide por aba
+   do grupo, na em de 16px (`icon_em_size × 0.8`, a do ícone de "vista no celular"),
+   em `#12151a`, numa caixa com a largura do maior dos três desenhos (≈ 14,7px) e
+   `tab_gap` (4px) entre as caixas. **8px** entre o nome e o primeiro ícone e **8px**
+   entre o último e a borda da pílula, no lugar do padding direito
+   (`COLLAPSED_ICONS_GAP`). O ícone é `monitor` (aba comum), `monitor-dot` (atividade
+   ou campainha, na cor do indicador) ou `monitor-smartphone` (um celular vê a aba; vence
+   o `monitor-dot`; no Acento do botão de aparelhos, `dialog_focus_ring`). O hover em
+   qualquer ícone mostra o título da aba (§2.20). Expandido não há nada depois do nome além do padding. A largura
+   cresce ≈ 18,7px por aba e não tem teto.
 
 **Nome e pontos em `#12151a`** porque caem sobre a cor cheia do grupo, onde o claro
 perde contraste — é o mesmo escuro do "+" de dentro do grupo (§2.6), pela mesma
@@ -399,11 +404,12 @@ encolhe — a trilha rola (§2.18). O piso de 60 px que esta seção especificav
 dez grupos do [PRD-002](../prd/prd-002-grupos-de-abas.md) continua valendo por
 rolagem, não por encolhimento.
 
-**Atividade no grupo colapsado (RF-2.16).** Não há ponto agregado: o ponto de 6×6 de
-cada aba (um por aba, à direita do nome) ganha a cor do indicador da **própria aba** —
+**Atividade no grupo colapsado (RF-2.16).** Não há ponto agregado: o ícone de cada
+aba (um por aba, à direita do nome) vira `monitor-dot` na cor do indicador da **própria aba** —
 as da seção 2.17 (`#86c56a` atividade, `#ef8a8a` campainha), com a mesma regra de
-**campainha vence atividade** e sem indicador na aba `Exited`; sem nada pendente, o ponto
-fica na cor do nome. Como a §2.17, **não pisca**, e não muda a largura da pílula
+**campainha vence atividade** e sem indicador na aba `Exited`; sem nada pendente, o ícone
+é o `monitor`, na cor do nome; com um celular vendo a aba é o `monitor-smartphone`, no Acento do
+botão de aparelhos, e ele vence o indicador ([ADR-0128](../adr/0128-icone-por-aba-no-grupo-colapsado.md)). Como a §2.17, **não pisca**, e não muda a largura da pílula
 ([ADR-0085](../adr/0085-ponto-por-aba-no-grupo-colapsado-e-margem-do-x.md); o ponto
 agregado à esquerda do nome, do [ADR-0084](../adr/0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md), saiu).
 
@@ -413,8 +419,8 @@ desenha entre o nome e o caret **saiu**, por pedido do usuário. `show_tab_count
 token `count_background` continua em uso noutro lugar — o escuro virou a cor do nome,
 dos pontos de aba colapsada e do "+" sobre a cápsula. Registro na seção 4.4.
 
-**Grupo colapsado** muda três coisas e nada mais: os pontos de aba aparecem, o "+" do
-grupo desaparece (§2.6) e o ponto da aba com atividade ou campainha ganha a cor do indicador. A cápsula **continua
+**Grupo colapsado** muda três coisas e nada mais: os ícones de aba aparecem, o "+" do
+grupo desaparece (§2.6) e o ícone da aba com atividade ou campainha vira `monitor-dot` na cor do indicador. A cápsula **continua
 pintada** (§2.3) e a pílula mantém altura, paddings e teto. As abas somem da trilha,
 e o que anima nesse movimento é a largura da cápsula mais a opacidade delas
 (§1.10).
@@ -1428,6 +1434,7 @@ A coluna **Onde** diz em que fase (ou por qual ADR) a decisão foi tomada.
 | Aba de 229px, rótulo de até 180px (§1.7, §2.5) | **209px**, rótulo de até 160px (`label_max_width`, constante) | pedido do dono do produto (ADR-0084 §4) |
 | Botão de fechar da aba sem estado visual além da cor do ícone (§2.5) | **Hover e pressionado como o "+"**: quadrado arredondado de 24px (`close_hover_size` = 30 − 2 × 3, menor que o do "+" para caber na aba de grupo); o retângulo do botão passa de 25×17 para 25×24 | pedido do dono do produto (ADR-0084 §5) |
 | Interface na Iosevka Fixed, a fonte do terminal (§1.1, [ADR-0026](../adr/0026-chrome-unificado-em-iosevka-fixed.md), [ADR-0065](../adr/0065-fonte-unica-para-terminal-e-chrome.md)) | **Fonte de interface do sistema** (Segoe UI no Windows, Helvetica Neue no macOS) nos rótulos de aba e de grupo, popovers, diálogos, avisos, barra de status e telas de configurações e de perfil; peso 600 no nome do grupo e nos títulos. Iosevka fica no terminal, badges, chips, campo da busca e campo de senha. O texto `System` é deslocado no render para o centro da altura de versal cair no centro da caixa | pedido do dono do produto (ADR-0084 §6), aval visual só no Windows |
+| Ponto de 6×6 por aba no grupo colapsado (ADR-0084, ADR-0085) | **Um ícone Lucide por aba**: `monitor`, `monitor-dot` com atividade ou campainha (cor do indicador) e `monitor-smartphone` quando um celular vê a aba, que vence o indicador (§2.4) | pedido do dono do produto (ADR-0128), aval visual pendente |
 | Ponto agregado de atividade/campainha à esquerda do nome do grupo colapsado (RF-2.16, §2.4) | **Sem ponto agregado**: o ponto da aba com atividade/campainha, à direita do nome, ganha a cor do indicador | pedido do dono do produto (ADR-0085 §1) |
 | Margem direita do quadrado do "x" fixa em 6,5px (`padding_right` + centragem) | **Igual à margem vertical**: 8px na aba solta, 5px na de grupo | pedido do dono do produto (ADR-0085 §2) |
 | Clique direito sobre um botão da zona fixa da direita abria o menu de uma aba rolada para fora de vista, por baixo dele | **Clique e hover da barra só dentro do recorte da trilha** (`tab_bar::point_in_track`); fora dele o clique direito não faz nada e o esquerdo, entre botões, arrasta a janela | correção de defeito (ADR-0084 §7) |

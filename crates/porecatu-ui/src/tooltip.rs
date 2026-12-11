@@ -113,6 +113,37 @@ pub fn viewers_target(
     Some((HoverKey::TabViewers(id), anchor, text))
 }
 
+/// The tooltip target of a tab icon in the pill of a collapsed group under
+/// `content_point` (content coordinates, the track's), or `None` away from the
+/// icons (ADR-0128). The icon is all there is of a hidden tab -- no label -- so
+/// it **always** has a tooltip, with the title of the tab, anchored by the icon
+/// box in screen coordinates (`screen_dx` = the track's shift minus the
+/// scroll). Same key as a track tab: a tab is in one place at a time. Like the
+/// viewers box, it is not part of the hit test: the click is still the pill's.
+pub fn collapsed_icon_target(
+    layout: &tab_bar::TabBarLayout,
+    style: &TabBarStyle,
+    workspace: &Workspace,
+    content_point: (f32, f32),
+    screen_dx: f32,
+) -> Option<(HoverKey, Rect, String)> {
+    layout.groups.iter().find_map(|group| {
+        let pill = group.pill.as_ref()?;
+        pill.icon_tabs.iter().enumerate().find_map(|(i, &id)| {
+            let rect = tab_bar::collapsed_icon_box(pill, i, style);
+            if !tab_bar::rect_contains(rect, content_point) {
+                return None;
+            }
+            let title = workspace.tab(id)?.title().to_owned();
+            let anchor = Rect {
+                x: rect.x + screen_dx,
+                ..rect
+            };
+            Some((HoverKey::Tab(id), anchor, title))
+        })
+    })
+}
+
 /// The tooltip target of a pinned box under `point` (screen coordinates), or
 /// `None` over a gap, a margin or anything else (ADR-0087 §3). A pinned box
 /// has no label -- its label is truncated to zero -- so it **always** has a
@@ -551,6 +582,56 @@ mod tests {
             t(700),
         );
         assert_eq!(hover, Hover::None);
+    }
+
+    /// ADR-0128: the icon of each tab of a collapsed group is a tooltip target
+    /// with the title of **that** tab -- always, the label fitting or not --
+    /// anchored by the icon box shifted to the screen; away from the icons (the
+    /// name, the gaps) and in an expanded group there is none.
+    #[test]
+    fn a_collapsed_group_icon_has_the_title_of_its_tab_as_tooltip() {
+        let mut ws = Workspace::new();
+        let a = ws.append_tab("a", None);
+        let b = ws.append_tab("b", None);
+        let group = ws
+            .group_tabs(&[a, b], "g", porecatu_core::GroupColor::Cyan)
+            .unwrap();
+        let style = TabBarStyle::DEFAULT;
+        let mut m = porecatu_render::TextMeasurer::new();
+
+        let expanded = tab_bar::layout(&ws, &style, &mut m);
+        let pill = expanded.groups[0].pill.as_ref().unwrap();
+        let p = (pill.rect.x + 1.0, pill.rect.y + 1.0);
+        assert_eq!(collapsed_icon_target(&expanded, &style, &ws, p, 0.0), None);
+
+        ws.collapse_group(group, true);
+        let layout = tab_bar::layout(&ws, &style, &mut m);
+        let pill = layout.groups[0].pill.as_ref().unwrap();
+        for (i, (id, title)) in [(a, "a"), (b, "b")].into_iter().enumerate() {
+            let rect = tab_bar::collapsed_icon_box(pill, i, &style);
+            let center = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+            let (key, anchor, text) =
+                collapsed_icon_target(&layout, &style, &ws, center, 25.0).unwrap();
+            assert_eq!((key, text.as_str()), (HoverKey::Tab(id), title));
+            assert_eq!(
+                anchor,
+                Rect {
+                    x: rect.x + 25.0,
+                    ..rect
+                }
+            );
+        }
+        // The name, left of the first icon, is not an icon.
+        assert_eq!(
+            collapsed_icon_target(
+                &layout,
+                &style,
+                &ws,
+                (pill.name_origin.0, pill.rect.y + 5.0),
+                0.0
+            ),
+            None
+        );
     }
 
     /// ADR-0112 section 4: over the box of the indicator the tooltip is the box

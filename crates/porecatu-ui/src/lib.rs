@@ -8053,6 +8053,17 @@ impl WindowState {
                 ) {
                     return Some(target);
                 }
+                // ADR-0128: over the icon of a tab hidden in a collapsed group
+                // the tooltip is always the tab's title.
+                if let Some(target) = tooltip::collapsed_icon_target(
+                    &layout,
+                    style,
+                    &self.workspace,
+                    content_point,
+                    track_left - self.scroll_offset,
+                ) {
+                    return Some(target);
+                }
                 layout
                     .groups
                     .into_iter()

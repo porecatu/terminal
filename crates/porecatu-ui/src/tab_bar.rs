@@ -66,9 +66,9 @@ pub(crate) const PILL_COUNT_FONT: FontFace = FontFace::System {
     weight: SansWeight::Regular,
 };
 pub(crate) const PILL_COUNT_FONT_SIZE: f32 = 10.0;
-/// Pedido do usuário (experimento visual): espaço horizontal entre os pontos
-/// de um grupo colapsado e os componentes ao redor deles.
-const COLLAPSED_DOTS_GAP: f32 = 8.0;
+/// Pedido do usuário (experimento visual): espaço horizontal entre os ícones
+/// de aba de um grupo colapsado e os componentes ao redor deles.
+const COLLAPSED_ICONS_GAP: f32 = 8.0;
 
 /// Qual dos dois indicadores da aba (espec. §2.17, RF-1.20/RF-1.21) mostrar.
 /// Espec. §2.17: "ponto circular 6×6" (`style.indicator_dot_size`, chave
@@ -82,6 +82,46 @@ const COLLAPSED_DOTS_GAP: f32 = 8.0;
 pub enum Indicator {
     Activity,
     Bell,
+}
+
+/// O ícone de uma aba escondida na pílula de um grupo colapsado: um monitor,
+/// `monitor-dot` quando a aba tem atividade ou campainha pendente (na cor do
+/// indicador) e `monitor-smartphone` quando algum celular a está vendo. O
+/// celular vence o indicador (ADR-0112).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollapsedTabIcon {
+    /// `monitor`, na cor do rótulo da pílula.
+    Plain,
+    /// `monitor-dot`, na cor do indicador.
+    Unread(Indicator),
+    /// `monitor-smartphone`, na cor do rótulo da pílula.
+    Remote,
+}
+
+/// Em dos ícones de aba da pílula colapsada: a mesma do indicador de "vista
+/// no celular" da aba expandida (`viewer_indicator_rect`).
+pub(crate) fn collapsed_icon_em(style: &TabBarStyle) -> f32 {
+    style.icon_em_size * crate::chrome::ZONE_ICON_SCALE
+}
+
+/// Largura reservada para **cada** ícone de aba da pílula colapsada: a do
+/// maior dos três desenhos, para que a pílula não mude de largura quando uma
+/// aba troca de `monitor` para `monitor-dot` ou `monitor-smartphone`.
+pub(crate) fn collapsed_icon_slot(style: &TabBarStyle) -> f32 {
+    porecatu_render::icon::WIDEST_COLLAPSED_TAB_INK_EM * collapsed_icon_em(style)
+}
+
+/// A caixa do `index`-ésimo ícone da pílula, em coordenadas de conteúdo:
+/// `collapsed_icon_slot` de largura, `tab_gap` entre eles e a altura da
+/// pílula (o ícone é centrado nela).
+pub(crate) fn collapsed_icon_box(pill: &GroupPillRect, index: usize, style: &TabBarStyle) -> Rect {
+    let slot = collapsed_icon_slot(style);
+    Rect {
+        x: pill.icons_origin_x + index as f32 * (slot + style.tab_gap),
+        y: pill.rect.y,
+        width: slot,
+        height: pill.rect.height,
+    }
 }
 
 /// Whether some phone is viewing tab `id` (ADR-0112): an entry with an empty
@@ -650,17 +690,18 @@ pub struct GroupPillRect {
     /// Decide o tooltip do ADR-0019 (nome completo), mesmo padrão de
     /// `TabRect::label_truncated`.
     pub name_truncated: bool,
-    /// Origem do primeiro ponto de aba colapsada -- só significativa quando
-    /// `dot_count > 0`. Os pontos seguem à direita, `indicator_dot_size` de
-    /// largura e `tab_gap` entre eles.
-    pub dots_origin: (f32, f32),
-    /// Um ponto por aba do grupo, **só colapsado** (0 expandido).
-    pub dot_count: usize,
-    /// Indicador de cada ponto, na ordem das abas (`len() == dot_count`):
-    /// o ponto da aba com atividade/campainha pendente leva a cor do
-    /// indicador, mesma regra da aba expandida (`tab_indicator`). `None` =
-    /// ponto neutro.
-    pub dot_indicators: Vec<Option<Indicator>>,
+    /// X do primeiro ícone de aba colapsada -- só significativo quando
+    /// `icons` não é vazio. Os ícones seguem à direita, `collapsed_icon_slot`
+    /// de largura e `tab_gap` entre eles (ver [`collapsed_icon_box`]).
+    pub icons_origin_x: f32,
+    /// Um ícone por aba do grupo, na ordem das abas, **só colapsado** (vazio
+    /// expandido). O de uma aba com atividade/campainha pendente leva a cor
+    /// do indicador, mesma regra da aba expandida (`tab_indicator`); o de uma
+    /// aba vista por celular vence o indicador.
+    pub icons: Vec<CollapsedTabIcon>,
+    /// A aba de cada ícone, na mesma ordem (`len() == icons.len()`): é o que o
+    /// tooltip do ícone (o título da aba) precisa para saber de quem é.
+    pub icon_tabs: Vec<TabId>,
 }
 
 /// O layout inteiro da trilha: um por redraw da barra, construído por
@@ -810,31 +851,37 @@ pub fn layout_viewed(
             let name_origin = (px, pill_y + (pill_height - style.pill_font_size) / 2.0);
             px += name_width;
 
-            // Colapsado: um ponto por aba escondida, à direita do nome, onde
+            // Colapsado: um ícone por aba escondida, à direita do nome, onde
             // ficava o caret (que saiu). Expandido não reserva nada.
-            let dot_count = if collapsed { group.tabs().len() } else { 0 };
-            // A atividade/campainha de uma aba escondida aparece no ponto
-            // dela (não há ponto agregado à parte).
-            let dot_indicators: Vec<Option<Indicator>> = if collapsed {
+            // A atividade/campainha e a visita de um celular a uma aba
+            // escondida aparecem no ícone dela (não há indicador agregado).
+            let icons: Vec<CollapsedTabIcon> = if collapsed {
                 group
                     .tabs()
                     .iter()
-                    .map(|&id| workspace.tab(id).and_then(tab_indicator))
+                    .map(|&id| {
+                        if viewed.contains(&id) {
+                            CollapsedTabIcon::Remote
+                        } else {
+                            match workspace.tab(id).and_then(tab_indicator) {
+                                Some(indicator) => CollapsedTabIcon::Unread(indicator),
+                                None => CollapsedTabIcon::Plain,
+                            }
+                        }
+                    })
                     .collect()
             } else {
                 Vec::new()
             };
-            let dots_origin = (
-                px + COLLAPSED_DOTS_GAP,
-                pill_y + (pill_height - style.indicator_dot_size) / 2.0,
-            );
-            if dot_count > 0 {
-                // 8px entre os pontos e cada vizinho (o nome, à esquerda; a
+            let icons_origin_x = px + COLLAPSED_ICONS_GAP;
+            let icon_count = icons.len();
+            if icon_count > 0 {
+                // 8px entre os ícones e cada vizinho (o nome, à esquerda; a
                 // borda da pílula, à direita, no lugar do padding direito).
-                px += COLLAPSED_DOTS_GAP
-                    + dot_count as f32 * style.indicator_dot_size
-                    + (dot_count - 1) as f32 * style.tab_gap
-                    + COLLAPSED_DOTS_GAP;
+                px += COLLAPSED_ICONS_GAP
+                    + icon_count as f32 * collapsed_icon_slot(style)
+                    + (icon_count - 1) as f32 * style.tab_gap
+                    + COLLAPSED_ICONS_GAP;
             } else {
                 px += style.pill_padding_right;
             }
@@ -851,9 +898,13 @@ pub fn layout_viewed(
                 name_origin,
                 name,
                 name_truncated,
-                dots_origin,
-                dot_count,
-                dot_indicators,
+                icons_origin_x,
+                icon_tabs: if collapsed {
+                    group.tabs().to_vec()
+                } else {
+                    Vec::new()
+                },
+                icons,
             })
         } else {
             None
@@ -1169,7 +1220,7 @@ pub fn fit_width_viewed(
 
 /// Padding horizontal de cada lado do chevron dos botões de rolagem (ADR-0118):
 /// o que impede o desenho de encostar nas bordas do botão. Sem chave no TOML --
-/// geometria fixa, como `COLLAPSED_DOTS_GAP`.
+/// geometria fixa, como `COLLAPSED_ICONS_GAP`.
 const SCROLL_BUTTON_PADDING_X: f32 = 6.0;
 
 /// Largura de cada botão de rolagem da trilha cheia (espec. §2.18, ADR-0118):
@@ -4458,14 +4509,14 @@ mod tests {
         let pill = layout.groups[0].pill.as_ref().unwrap();
         assert!(pill.name_origin.0 >= pill.rect.x);
         assert!(pill.name_origin.0 < pill.rect.x + pill.rect.width);
-        assert_eq!(pill.dot_count, 0, "expandido não tem pontos");
+        assert!(pill.icons.is_empty(), "expandido não tem ícones");
     }
 
-    /// Colapsado: um ponto por aba à direita do nome, com 8px até o nome e
-    /// 8px até a borda da pílula, e `tab_gap` entre os pontos. Expandido não
+    /// Colapsado: um ícone por aba à direita do nome, com 8px até o nome e
+    /// 8px até a borda da pílula, e `tab_gap` entre os ícones. Expandido não
     /// reserva nada além do padding direito.
     #[test]
-    fn collapsed_group_dots_sit_right_of_the_name_with_8px_gaps() {
+    fn collapsed_group_icons_sit_right_of_the_name_with_8px_gaps() {
         let style = TabBarStyle::DEFAULT;
         let mut ws = Workspace::new();
         let ids: Vec<TabId> = (0..3).map(|_| ws.append_tab("zsh", None)).collect();
@@ -4474,7 +4525,7 @@ mod tests {
 
         let expanded = layout(&ws, &style, &mut m);
         let expanded_pill = expanded.groups[0].pill.as_ref().unwrap();
-        assert_eq!(expanded_pill.dot_count, 0);
+        assert!(expanded_pill.icons.is_empty());
         let name_width = m.measure_width(&expanded_pill.name, PILL_NAME_FONT, style.pill_font_size);
         assert!(
             (expanded_pill.rect.width
@@ -4487,23 +4538,39 @@ mod tests {
         ws.collapse_group(group, true);
         let collapsed = layout(&ws, &style, &mut m);
         let pill = collapsed.groups[0].pill.as_ref().unwrap();
-        assert_eq!(pill.dot_count, 3);
+        assert_eq!(pill.icons.len(), 3);
         let near = |a: f32, b: f32| (a - b).abs() < 0.01;
         assert!(near(
-            pill.dots_origin.0,
-            pill.name_origin.0 + name_width + COLLAPSED_DOTS_GAP
+            pill.icons_origin_x,
+            pill.name_origin.0 + name_width + COLLAPSED_ICONS_GAP
         ));
-        let dots_width = 3.0 * style.indicator_dot_size + 2.0 * style.tab_gap;
+        let slot = collapsed_icon_slot(&style);
+        let icons_width = 3.0 * slot + 2.0 * style.tab_gap;
         assert!(near(
             pill.rect.x + pill.rect.width,
-            pill.dots_origin.0 + dots_width + COLLAPSED_DOTS_GAP,
+            pill.icons_origin_x + icons_width + COLLAPSED_ICONS_GAP,
         ));
-        assert_eq!(COLLAPSED_DOTS_GAP, 8.0);
-        // Os pontos ficam centrados na altura da pílula.
-        assert!(near(
-            pill.dots_origin.1,
-            pill.rect.y + (pill.rect.height - style.indicator_dot_size) / 2.0
-        ));
+        assert_eq!(COLLAPSED_ICONS_GAP, 8.0);
+        // Cada caixa de ícone tem a altura da pílula (o ícone é centrado nela)
+        // e começa `slot + tab_gap` depois da anterior.
+        let first = collapsed_icon_box(pill, 0, &style);
+        let third = collapsed_icon_box(pill, 2, &style);
+        assert!(near(first.x, pill.icons_origin_x));
+        assert!(near(third.x - first.x, 2.0 * (slot + style.tab_gap)));
+        assert_eq!((first.y, first.height), (pill.rect.y, pill.rect.height));
+    }
+
+    /// A caixa de cada ícone é a do **maior** dos três desenhos: nenhum deles
+    /// pode transbordar a própria caixa nem a pílula.
+    #[test]
+    fn collapsed_icon_slot_fits_the_widest_of_the_three_icons() {
+        use porecatu_render::icon;
+        let style = TabBarStyle::DEFAULT;
+        let em = collapsed_icon_em(&style);
+        for icon in [icon::MONITOR, icon::MONITOR_DOT, icon::MONITOR_SMARTPHONE] {
+            assert!(icon.ink_width(em) <= collapsed_icon_slot(&style) + 0.001);
+            assert!(icon.ink_height_em * em <= style.tab_height);
+        }
     }
 
     /// Só a janela visível da trilha conta como trilha: as zonas fixas das
@@ -4945,14 +5012,13 @@ mod tests {
         let mut m = measurer();
         let layout = layout(&ws, &TabBarStyle::DEFAULT, &mut m);
         let pill = layout.groups[0].pill.as_ref().unwrap();
-        assert!(pill.dot_indicators.is_empty());
-        assert_eq!(pill.dot_count, 0);
+        assert!(pill.icons.is_empty());
     }
 
-    /// Só o ponto da aba com atividade leva a cor do indicador, na ordem das
-    /// abas; os outros ficam neutros.
+    /// Só o ícone da aba com atividade vira `monitor-dot` (com a cor do
+    /// indicador), na ordem das abas; os outros ficam `monitor`.
     #[test]
-    fn collapsed_group_activity_colors_only_its_tab_dot() {
+    fn collapsed_group_activity_marks_only_its_tab_icon() {
         let mut ws = Workspace::new();
         let a = ws.append_tab("zsh", None);
         let b = ws.append_tab("bash", None);
@@ -4964,15 +5030,18 @@ mod tests {
         let mut m = measurer();
         let layout = layout(&ws, &TabBarStyle::DEFAULT, &mut m);
         let pill = layout.groups[0].pill.as_ref().unwrap();
-        assert_eq!(pill.dot_count, 3);
         assert_eq!(
-            pill.dot_indicators,
-            vec![None, Some(Indicator::Activity), None]
+            pill.icons,
+            vec![
+                CollapsedTabIcon::Plain,
+                CollapsedTabIcon::Unread(Indicator::Activity),
+                CollapsedTabIcon::Plain,
+            ]
         );
     }
 
     #[test]
-    fn collapsed_group_bell_wins_over_activity_in_the_same_tab_dot() {
+    fn collapsed_group_bell_wins_over_activity_in_the_same_tab_icon() {
         let mut ws = Workspace::new();
         let a = ws.append_tab("zsh", None);
         let b = ws.append_tab("bash", None);
@@ -4985,13 +5054,16 @@ mod tests {
         let mut m = measurer();
         let layout = layout(&ws, &TabBarStyle::DEFAULT, &mut m);
         assert_eq!(
-            layout.groups[0].pill.as_ref().unwrap().dot_indicators,
-            vec![Some(Indicator::Bell), Some(Indicator::Activity)]
+            layout.groups[0].pill.as_ref().unwrap().icons,
+            vec![
+                CollapsedTabIcon::Unread(Indicator::Bell),
+                CollapsedTabIcon::Unread(Indicator::Activity),
+            ]
         );
     }
 
     #[test]
-    fn collapsed_group_exited_tab_dot_has_no_indicator() {
+    fn collapsed_group_exited_tab_icon_has_no_indicator() {
         let mut ws = Workspace::new();
         let a = ws.append_tab("zsh", None);
         ws.tab_mut(a).unwrap().mark_activity();
@@ -5002,16 +5074,56 @@ mod tests {
         let mut m = measurer();
         let layout = layout(&ws, &TabBarStyle::DEFAULT, &mut m);
         assert_eq!(
-            layout.groups[0].pill.as_ref().unwrap().dot_indicators,
-            vec![None]
+            layout.groups[0].pill.as_ref().unwrap().icons,
+            vec![CollapsedTabIcon::Plain]
         );
     }
 
-    /// O ponto de atividade não reserva largura: a pílula colapsada tem a
-    /// mesma largura com e sem atividade.
+    /// Uma aba vista por celular vira `monitor-smartphone`, e o celular vence
+    /// a atividade e a campainha da mesma aba (ADR-0112); a outra aba, sem
+    /// celular, segue o indicador de sempre.
+    #[test]
+    fn collapsed_group_viewed_tab_shows_the_remote_icon_over_activity() {
+        let mut ws = Workspace::new();
+        let a = ws.append_tab("zsh", None);
+        let b = ws.append_tab("bash", None);
+        let c = ws.append_tab("fish", None);
+        ws.tab_mut(a).unwrap().mark_activity();
+        ws.tab_mut(a).unwrap().mark_bell();
+        ws.tab_mut(b).unwrap().mark_activity();
+        let group = ws.group_tabs(&[a, b, c], "g", GroupColor::Cyan).unwrap();
+        ws.collapse_group(group, true);
+
+        let mut m = measurer();
+        let viewed = HashSet::from([a, c]);
+        let layout = layout_viewed(&ws, &TabBarStyle::DEFAULT, &mut m, &viewed);
+        assert_eq!(
+            layout.groups[0].pill.as_ref().unwrap().icons,
+            vec![
+                CollapsedTabIcon::Remote,
+                CollapsedTabIcon::Unread(Indicator::Activity),
+                CollapsedTabIcon::Remote,
+            ]
+        );
+    }
+
+    /// Quem vê a aba só aparece no grupo colapsado: expandido, a aba tem o
+    /// próprio indicador e a pílula não tem ícones.
+    #[test]
+    fn expanded_group_with_a_viewed_tab_has_no_pill_icons() {
+        let mut ws = Workspace::new();
+        let a = ws.append_tab("zsh", None);
+        ws.group_tabs(&[a], "g", GroupColor::Cyan).unwrap();
+        let mut m = measurer();
+        let layout = layout_viewed(&ws, &TabBarStyle::DEFAULT, &mut m, &HashSet::from([a]));
+        assert!(layout.groups[0].pill.as_ref().unwrap().icons.is_empty());
+    }
+
+    /// O ícone não reserva largura própria: a pílula colapsada tem a mesma
+    /// largura com e sem atividade e com e sem celular vendo a aba.
     #[test]
     fn collapsed_group_activity_does_not_change_the_pill_width() {
-        let build = |active: bool| {
+        let build = |active: bool, remote: bool| {
             let mut ws = Workspace::new();
             let a = ws.append_tab("zsh", None);
             if active {
@@ -5019,15 +5131,23 @@ mod tests {
             }
             let group = ws.group_tabs(&[a], "g", GroupColor::Cyan).unwrap();
             ws.collapse_group(group, true);
+            let viewed = if remote {
+                HashSet::from([a])
+            } else {
+                HashSet::new()
+            };
             let mut m = measurer();
-            layout(&ws, &TabBarStyle::DEFAULT, &mut m).groups[0]
+            layout_viewed(&ws, &TabBarStyle::DEFAULT, &mut m, &viewed).groups[0]
                 .pill
                 .as_ref()
                 .unwrap()
                 .rect
                 .width
         };
-        assert_eq!(build(true), build(false));
+        let plain = build(false, false);
+        assert_eq!(build(true, false), plain);
+        assert_eq!(build(false, true), plain);
+        assert_eq!(build(true, true), plain);
     }
 
     #[test]
