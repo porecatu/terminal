@@ -64,7 +64,7 @@ winit = "0.30.13"
 # para saber se ele é de mosaico. A mesma versão que o `winit` e o `arboard` já
 # trazem; só `RustConnection`, que é Rust seguro. Nunca no macOS nem no Windows.
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android", target_os = "emscripten"))))'.dependencies]
-x11rb = { version = "0.13.2", default-features = false }
+x11rb = { version = "0.14.0", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"
