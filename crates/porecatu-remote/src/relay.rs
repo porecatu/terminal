@@ -558,6 +558,11 @@ async fn tls_config() -> Option<Arc<rustls::ClientConfig>> {
         if added == 0 {
             return None;
         }
+        // rustls 0.23.48 deprecated this provider because `ring` has no
+        // post-quantum key exchange. The choice of `ring` is deliberate
+        // (ADR-0104 §1: `aws-lc-rs` needs NASM on Windows), and the relay
+        // link has no replacement to move to, so the warning is accepted here.
+        #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(rustls::DEFAULT_VERSIONS)
