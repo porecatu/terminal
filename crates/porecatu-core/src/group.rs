@@ -22,33 +22,45 @@ use crate::id::{GroupId, TabId};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GroupColor {
     Red,
+    Orange,
     Yellow,
+    Green,
+    Teal,
     Cyan,
     Blue,
+    Indigo,
     Purple,
-    Green,
+    Pink,
 }
 
 impl GroupColor {
     /// Na ordem da espec. visual §1.6 -- é o que `Workspace::next_auto_color`
-    /// (ADR-0020 §5) percorre.
-    pub const ALL: [GroupColor; 6] = [
+    /// (ADR-0020 §5) percorre e a ordem dos swatches do editor de grupo.
+    pub const ALL: [GroupColor; 10] = [
         Self::Red,
+        Self::Orange,
         Self::Yellow,
+        Self::Green,
+        Self::Teal,
         Self::Cyan,
         Self::Blue,
+        Self::Indigo,
         Self::Purple,
-        Self::Green,
+        Self::Pink,
     ];
 
     pub const fn index(self) -> usize {
         match self {
             Self::Red => 0,
-            Self::Yellow => 1,
-            Self::Cyan => 2,
-            Self::Blue => 3,
-            Self::Purple => 4,
-            Self::Green => 5,
+            Self::Orange => 1,
+            Self::Yellow => 2,
+            Self::Green => 3,
+            Self::Teal => 4,
+            Self::Cyan => 5,
+            Self::Blue => 6,
+            Self::Indigo => 7,
+            Self::Purple => 8,
+            Self::Pink => 9,
         }
     }
 }

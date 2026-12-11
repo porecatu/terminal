@@ -67,7 +67,7 @@ impl Default for GroupEditor {
             corner_radius: 8,
             padding: 14,
             gap: 13,
-            width: 286,
+            width: 380,
             offset_y: 8,
             section_foreground: Color::hex("#5c646f"),
             section_font_size: 10.0,
@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn default_matches_example_toml() {
-        assert_eq!(GroupEditor::default().width, 286);
+        assert_eq!(GroupEditor::default().width, 380);
         assert_eq!(GroupEditor::default().swatch_size, 28);
     }
 }

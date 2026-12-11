@@ -120,16 +120,20 @@ Terminal: **14px** (espec. original pedia 12.5px; foi a 13 por pedido do usuári
 
 ### 1.6 Paleta de grupos
 
-Seis cores, nesta ordem. É a lista oferecida no editor de grupo e a sequência de atribuição automática ([PRD-002](../prd/prd-002-grupos-de-abas.md) RF-2.4).
+Dez cores, nesta ordem, o **tom 400 do Material Design** ([ADR-0130](../adr/0130-paleta-de-grupos-material-400.md)). É a lista oferecida no editor de grupo e a sequência de atribuição automática ([PRD-002](../prd/prd-002-grupos-de-abas.md) RF-2.4).
 
 | # | Cor | Nome sugerido |
 |---|---|---|
-| 1 | `#ef8a8a` | vermelho |
-| 2 | `#e0b060` | amarelo |
-| 3 | `#5ed3bc` | ciano |
-| 4 | `#6fa8f5` | azul |
-| 5 | `#a68cf0` | roxo |
-| 6 | `#86c56a` | verde |
+| 1 | `#ef5350` | vermelho |
+| 2 | `#ffa726` | laranja |
+| 3 | `#ffee58` | amarelo |
+| 4 | `#66bb6a` | verde |
+| 5 | `#26a69a` | verde-azulado |
+| 6 | `#26c6da` | ciano |
+| 7 | `#42a5f5` | azul |
+| 8 | `#5c6bc0` | indigo |
+| 9 | `#ab47bc` | roxo |
+| 10 | `#ec407a` | rosa |
 
 Cor de aba sem grupo: `#7b838f`.
 
@@ -380,14 +384,18 @@ Da esquerda para a direita:
 2. **Ícones de aba colapsada** ([ADR-0128](../adr/0128-icone-por-aba-no-grupo-colapsado.md),
    que trocou o ponto de 6×6) — só com o grupo **colapsado**: um ícone Lucide por aba
    do grupo, na em de 16px (`icon_em_size × 0.8`, a do ícone de "vista no celular"),
-   em `#12151a`, numa caixa com a largura do maior dos três desenhos (≈ 14,7px) e
-   `tab_gap` (4px) entre as caixas. **8px** entre o nome e o primeiro ícone e **8px**
-   entre o último e a borda da pílula, no lugar do padding direito
-   (`COLLAPSED_ICONS_GAP`). O ícone é `monitor` (aba comum), `monitor-dot` (atividade
+   em `#12151a`, num **botão quadrado de 30px** (`right_zone_button_size`, o "+" do
+   grupo, [ADR-0129](../adr/0129-icone-da-aba-colapsada-como-botao.md)), centrado na
+   vertical da pílula, **encostados um no outro** (sem gap). Hover e pressionado pintam
+   o fundo dos botões de janela (raio 6), como o "+"; o **clique** ativa a aba e, com
+   isso, expande o grupo; o clique direito abre o menu do grupo; o botão não é alça de
+   arraste. **8px** entre o nome e o primeiro botão
+   (`COLLAPSED_ICONS_GAP`); entre o último botão e a borda direita da pílula
+   há só `tab_gap / 2` (2px). O ícone é `monitor` (aba comum), `monitor-dot` (atividade
    ou campainha, na cor do indicador) ou `monitor-smartphone` (um celular vê a aba; vence
    o `monitor-dot`; no Acento do botão de aparelhos, `dialog_focus_ring`). O hover em
    qualquer ícone mostra o título da aba (§2.20). Expandido não há nada depois do nome além do padding. A largura
-   cresce ≈ 18,7px por aba e não tem teto.
+   cresce 30px por aba e não tem teto.
 
 **Nome e pontos em `#12151a`** porque caem sobre a cor cheia do grupo, onde o claro
 perde contraste — é o mesmo escuro do "+" de dentro do grupo (§2.6), pela mesma
@@ -751,7 +759,7 @@ Cada linha tem uma **coluna de badge** à esquerda — a largura do badge mais l
 
 ### 2.10 Editor de grupo `[v1]`
 
-Popover largura 286, `padding: 14`, `gap: 13`. Mesmo fundo, borda e raio do menu de perfis. Posicionado horizontalmente sobre o grupo que está sendo editado.
+Popover largura 380, `padding: 14`, `gap: 13`. Mesmo fundo, borda e raio do menu de perfis. Posicionado horizontalmente sobre o grupo que está sendo editado.
 
 > **A borda de 1px continua**, mas desde a F4 etapa 6 o popover também leva a sombra em camadas da §1.7 ([ADR-0032](../adr/0032-interface-do-v1-fechada.md) §2). O `pop .13s` **não entra**: a única animação do v1 é o `reflow` (§1.10, ADR-0022, com a lista de consumidores fechada em dois).
 
@@ -770,7 +778,7 @@ o menu de contexto e o tooltip — e o editor **nunca** coexiste com o menu de
 contexto ([ADR-0023](../adr/0023-editor-de-grupo.md)).
 
 1. **Rótulo do grupo** — seção 10px uppercase `#5c646f` + input largura total, fundo `#0f1216`, borda `#333a45` (foco `#5ed3bc`), raio 5, 13px `#e4e8ee`, `padding: 7px 9px`, foco automático. Edição ao vivo: o nome muda na barra enquanto se digita. **Desde o [ADR-0035](../adr/0035-selecao-de-texto-em-campo-de-nome.md)**, cursor navegável (setas, `Home`/`End`) e seleção por clique/arraste/`Ctrl+A`, com o trecho selecionado pintado em `[terminal.colors] selection_background` por baixo do texto; o caret some enquanto há seleção.
-2. **Cor** — seis swatches 28×28, raio 6, `gap: 8`, borda `2px`. O selecionado ganha anel `#eef2f4`; os demais, `transparent`.
+2. **Cor** — dez swatches 28×28 **numa fileira só** (o popover tem 380px para isso), raio 6, `gap: 8`, borda `2px`. O selecionado ganha anel `#eef2f4`; os demais, `transparent`.
 3. **Divisor** `1px #2a2f38`.
 4. **Ações** — "Colapsar/Expandir grupo" com chip de tecla à direita; "Desagrupar abas"; "Fechar grupo (N abas)" em `#e08585`, hover `#2e2224`; e, por último, **"Mover para janela…"** ([PRD-022](../prd/prd-022-abas-e-grupos-entre-janelas.md) RF-22.20, [ADR-0090](../adr/0090-transferencia-de-abas-entre-janelas.md) §6), item comum (sem tom destrutivo), que fecha o editor e abre o popover da §2.23. A lista é a mesma do menu de contexto do grupo (§2.16), e com o quarto item o popover fica **uma linha mais alto**, sem nenhum valor novo (a altura é a das linhas da lista).
 
@@ -780,7 +788,7 @@ O rótulo do botão alterna entre "Colapsar grupo" e "Expandir grupo" conforme o
 
 **Navegação por teclado.** `Tab` e `Shift+Tab` percorrem as três regiões — campo, faixa de swatches, lista de ações. Dentro da faixa e da lista, as setas `Up`/`Down` movem o realce; `Enter` aciona o realçado. No campo, `Left`/`Right`/`Home`/`End` movem o cursor no texto ([ADR-0035](../adr/0035-selecao-de-texto-em-campo-de-nome.md)) e `Enter` confirma e fecha. `Esc` restaura o nome anterior e fecha, mesmo com a edição ao vivo tendo mudado a barra. Hover e foco por teclado são o **mesmo** realce `#242a33` e são mutuamente exclusivos, como em §2.16.
 
-**Os seis swatches são a única superfície de cor do v1.** A entrada por valor hexadecimal do RF-2.10 fica diferida: quem quer outra cor a coloca na `palette` da config (RF-4.18). Ver [ADR-0023](../adr/0023-editor-de-grupo.md).
+**Os dez swatches são a única superfície de cor do v1.** A entrada por valor hexadecimal do RF-2.10 fica diferida: quem quer outra cor a coloca na `palette` da config (RF-4.18). Ver [ADR-0023](../adr/0023-editor-de-grupo.md).
 
 ### 2.10.1 Campo de nome inline na pílula `[v1]`
 
@@ -1308,7 +1316,7 @@ Todo elemento do design, classificado. **Nada aqui fica sem etiqueta.**
 | PRD-002 RF-2.10, RF-2.11 (cor e indicador) | swatches do editor, cápsula de cor cheia, pílula na cor do grupo |
 | PRD-002 RF-2.13 (colapso) | pontos de aba no lugar do caret, abas ocultas, cápsula abraçando o rótulo |
 | PRD-002 RF-2.22, RF-2.23 (ações e confirmação) | editor: colapsar, desagrupar, "Fechar grupo (N abas)" |
-| PRD-004 RF-4.18 (paleta) | seis swatches |
+| PRD-004 RF-4.18 (paleta) | dez swatches |
 | PRD-004 RF-4.19 (tingimento) | cápsula na cor cheia a `.85` (`tint_strength` default `1.0`) |
 | PRD-005 (cores do terminal) | seis cores semânticas de saída |
 | ADR-0006 (grupo implícito) | wrapper sem pílula das abas soltas |
@@ -1380,7 +1388,7 @@ A coluna **Onde** diz em que fase (ou por qual ADR) a decisão foi tomada.
 | Caret da pílula especifica `rotate(0deg)` / `rotate(90deg)` | Não há transformação afim em `porecatu-render`, e o caret é um glifo. A rotação vira **troca de ícone** — `chevron-right` / `chevron-down` do Lucide, no lugar dos `▶`/`▼` da prosa (ver a linha da face de ícones abaixo); o que anima nos `.15s` é o resto do colapso | ADR-0022, [ADR-0024](../adr/0024-face-de-icones.md) |
 | Editor de grupo em `top: 76px` | Aquele valor pressupõe a barra de título `[v2]`. No v1, 8 px abaixo da barra de abas, com flip nos dois eixos — ver seção 2.10 | [ADR-0023](../adr/0023-editor-de-grupo.md) |
 | Menu de contexto **não rola** (seção 2.16) | Vale para listas de ação, cujo tamanho é conhecido em tempo de escrita. O popover de grupo de destino do RF-2.20 **rola**, porque a lista é do tamanho do número de grupos do usuário | ADR-0023 |
-| RF-2.10 permite cor por valor hexadecimal direto | O editor tem seis swatches e nada mais. A entrada por hex fica **diferida**: quem quer outra cor a coloca na `palette` da config (RF-4.18) | ADR-0023 |
+| RF-2.10 permite cor por valor hexadecimal direto | O editor tem dez swatches e nada mais. A entrada por hex fica **diferida**: quem quer outra cor a coloca na `palette` da config (RF-4.18) | ADR-0023 |
 | Wrapper de grupo tingido com alfa `.07`, e transparente quando colapsado (§2.3, RF-4.19) | Atrás do fundo **opaco** das abas, 7% da cor não se vê. O wrapper passa a ser **cápsula de cor cheia** e o fundo da aba ganha alfa `.85` (§2.3, §2.5). E ela é desenhada **também colapsada**, abraçando a pílula sozinha: é a cápsula que diz de que cor o grupo é, e sumir com ela tirava a única marca de cor justo quando o nome do grupo é tudo o que resta na barra. Pedido direto do usuário; `tint_strength` continua no arquivo e volta a governar o valor na F4 | F3 |
 | Um botão de nova aba só, ao final da trilha rolável (§2.6) | **Um por grupo** (`group.new_tab`, inclusive no run implícito), escondido quando o grupo está colapsado, **mais um ao fim da trilha** que cria aba fora de todo grupo — este só quando o último grupo é explícito, senão duplicaria o "+" do run solto. Houve um botão **global** numa zona fixa à direita (§2.2), removido por ser um segundo botão para a mesma ação a um palmo do primeiro. `show_new_tab_button` governa os dois que restaram. Pedido do usuário | F3 |
 | A zona fixa à direita da barra é do botão de nova aba (§2.2) | É do **botão de configurações**, que herdou o bloco quando o botão de nova aba global saiu — e que está **inerte**: desenha, consome o clique para ele não atravessar até a aba de baixo, e não faz nada (`config` é F4). O bloco fica reservado para o que a barra ganhar à direita daqui em diante. Pedido do usuário | F3 |

@@ -233,22 +233,30 @@ pub fn workspace_from_window(
 fn color_to_str(color: GroupColor) -> &'static str {
     match color {
         GroupColor::Red => "red",
+        GroupColor::Orange => "orange",
         GroupColor::Yellow => "yellow",
+        GroupColor::Green => "green",
+        GroupColor::Teal => "teal",
         GroupColor::Cyan => "cyan",
         GroupColor::Blue => "blue",
+        GroupColor::Indigo => "indigo",
         GroupColor::Purple => "purple",
-        GroupColor::Green => "green",
+        GroupColor::Pink => "pink",
     }
 }
 
 fn color_from_str(s: &str) -> Option<GroupColor> {
     Some(match s {
         "red" => GroupColor::Red,
+        "orange" => GroupColor::Orange,
         "yellow" => GroupColor::Yellow,
+        "green" => GroupColor::Green,
+        "teal" => GroupColor::Teal,
         "cyan" => GroupColor::Cyan,
         "blue" => GroupColor::Blue,
+        "indigo" => GroupColor::Indigo,
         "purple" => GroupColor::Purple,
-        "green" => GroupColor::Green,
+        "pink" => GroupColor::Pink,
         _ => return None,
     })
 }

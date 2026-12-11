@@ -2072,7 +2072,7 @@ pub struct GroupEditorLayout {
     pub name_caption_origin: (f32, f32),
     pub name_input_rect: Rect,
     pub color_caption_origin: (f32, f32),
-    /// Seis, na ordem de `GroupColor::ALL`.
+    /// Um por cor, na ordem de `GroupColor::ALL`, numa fileira só.
     pub swatch_rects: Vec<Rect>,
     pub divider_rect: Rect,
     /// Alinhado por índice com `EDITOR_ACTION_ORDER`.
@@ -2094,7 +2094,6 @@ pub fn layout_group_editor(
     window_height: f32,
 ) -> GroupEditorLayout {
     let cfg = &config.appearance.group_editor;
-    let width = cfg.width as f32;
     let padding = cfg.padding as f32;
     let gap = cfg.gap as f32;
     let offset_y = cfg.offset_y as f32;
@@ -2103,6 +2102,12 @@ pub fn layout_group_editor(
     let input_height = cfg.input_height as f32;
     let swatch_size = cfg.swatch_size as f32;
     let swatch_gap = cfg.swatch_gap as f32;
+    // A fileira de swatches nunca quebra (ADR-0130): `width` é o piso, e o
+    // popover se estica até a fileira caber, mesmo com um `width` antigo, de
+    // quando a paleta tinha seis cores.
+    let swatches_row = GroupColor::ALL.len() as f32 * swatch_size
+        + GroupColor::ALL.len().saturating_sub(1) as f32 * swatch_gap;
+    let width = (cfg.width as f32).max(swatches_row + padding * 2.0);
     let divider_height = cfg.divider_height as f32;
     let item_height = cfg.item_height as f32;
 
@@ -2152,15 +2157,13 @@ pub fn layout_group_editor(
     let color_caption_origin = (inner_x, cursor_y);
     cursor_y += section_font_size + section_caption_gap;
     let mut swatch_rects = Vec::with_capacity(GroupColor::ALL.len());
-    let mut sx = inner_x;
-    for _ in GroupColor::ALL {
+    for index in 0..GroupColor::ALL.len() {
         swatch_rects.push(Rect {
-            x: sx,
+            x: inner_x + index as f32 * (swatch_size + swatch_gap),
             y: cursor_y,
             width: swatch_size,
             height: swatch_size,
         });
-        sx += swatch_size + swatch_gap;
     }
     cursor_y += swatch_size + gap;
 
@@ -3576,6 +3579,33 @@ pub fn paint_tooltip(
 mod tests {
     use super::*;
     use crate::messages::test_support;
+
+    /// ADR-0130: the ten swatches are one row, inside the popover, which
+    /// stretches to fit them even when the `width` of an old config (286, from
+    /// the six-color palette) is too small for them.
+    #[test]
+    fn group_editor_swatches_are_a_single_row_inside_the_popover() {
+        for width in [380, 286] {
+            let mut config = porecatu_config::Config::default();
+            config.appearance.group_editor.width = width;
+            let layout = layout_group_editor(10.0, 40.0, &config, 1600.0, 900.0);
+            assert_eq!(layout.swatch_rects.len(), GroupColor::ALL.len());
+            let first = layout.swatch_rects[0];
+            let last = layout.swatch_rects[GroupColor::ALL.len() - 1];
+            assert!(layout.swatch_rects.iter().all(|r| r.y == first.y));
+            let gap = config.appearance.group_editor.swatch_gap as f32;
+            for pair in layout.swatch_rects.windows(2) {
+                assert_eq!(pair[1].x, pair[0].x + pair[0].width + gap);
+            }
+            let padding = config.appearance.group_editor.padding as f32;
+            assert_eq!(first.x, layout.popover_rect.x + padding);
+            assert!(
+                last.x + last.width + padding
+                    <= layout.popover_rect.x + layout.popover_rect.width + 0.001
+            );
+            assert!(layout.popover_rect.width >= 380.0);
+        }
+    }
 
     fn width_of(text: &str, size: f32, measurer: &mut TextMeasurer) -> f32 {
         measurer.measure_width(text, BODY_FONT, size)

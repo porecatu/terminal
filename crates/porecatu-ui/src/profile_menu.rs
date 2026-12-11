@@ -181,7 +181,10 @@ pub(crate) fn target_for_hit(hit: TabBarHit) -> Option<ProfileMenuTarget> {
     match hit {
         TabBarHit::GroupNewTab(id) => Some(ProfileMenuTarget::Group(id)),
         TabBarHit::UngroupedNewTab => Some(ProfileMenuTarget::Ungrouped),
-        TabBarHit::Tab(_) | TabBarHit::CloseButton(_) | TabBarHit::Pill(_) => None,
+        TabBarHit::Tab(_)
+        | TabBarHit::CloseButton(_)
+        | TabBarHit::Pill(_)
+        | TabBarHit::CollapsedTab(_) => None,
     }
 }
 

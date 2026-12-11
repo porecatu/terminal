@@ -5,6 +5,8 @@
 **Relacionados:** [ADR-0024](0024-face-de-icones.md), [ADR-0084](0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md), [ADR-0085](0085-ponto-por-aba-no-grupo-colapsado-e-margem-do-x.md), [ADR-0112](0112-indicador-de-aba-vista-pelo-celular.md), [PRD-002](../prd/prd-002-grupos-de-abas.md) RF-2.13 e RF-2.16
 **Supersedes:** [ADR-0084](0084-fonte-do-sistema-e-ajustes-da-barra-de-abas.md) §1 (**parcial**: o ponto de 6×6 por aba do grupo colapsado vira um ícone) e [ADR-0085](0085-ponto-por-aba-no-grupo-colapsado-e-margem-do-x.md) §1 (**parcial**: a cor do indicador passa a ser a do ícone `monitor-dot`)
 
+> **Revisão parcial ([ADR-0129](0129-icone-da-aba-colapsada-como-botao.md)):** a caixa do ícone passa a ser um botão quadrado de 30px que ativa a aba e expande o grupo; o clique deixa de ser o da pílula, e a pílula fica mais larga, sem gap entre os botões e com só 2px à direita do último.
+
 ## Contexto
 
 O grupo colapsado mostra, à direita do nome, um ponto de 6×6 por aba escondida, na cor do nome ou, com atividade ou campainha pendente, na cor do indicador. O ponto diz quantas abas há e se alguma tem novidade, mas não diz se um celular do acesso remoto está vendo alguma delas — coisa que a aba expandida já mostra ([ADR-0112](0112-indicador-de-aba-vista-pelo-celular.md)) e que o grupo colapsado escondia.

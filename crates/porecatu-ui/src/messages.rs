@@ -1053,11 +1053,15 @@ registry! {
     }
     color {
         red(),
+        orange(),
         yellow(),
+        green(),
+        teal(),
         cyan(),
         blue(),
+        indigo(),
         purple(),
-        green(),
+        pink(),
     }
     dialog {
         cancel(),

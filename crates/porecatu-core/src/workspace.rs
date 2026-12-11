@@ -2014,24 +2014,29 @@ mod tests {
         assert_eq!(ws.visual_order().collect::<Vec<_>>(), [a, b]);
     }
 
-    // Cenário de aceite: cor automática não repete até a sexta.
+    // Cenário de aceite: cor automática não repete até a última da paleta.
     #[test]
-    fn auto_color_does_not_repeat_below_seven_groups() {
+    fn auto_color_does_not_repeat_until_the_palette_is_used() {
         let mut ws = Workspace::new();
-        let a = ws.append_tab("zsh", None);
-        let first_color = ws.next_auto_color();
-        ws.group_tabs(&[a], "g1", first_color).unwrap();
-
-        let second_color = ws.next_auto_color();
-        assert_ne!(second_color, first_color);
+        let mut seen = Vec::new();
+        for _ in 0..GroupColor::ALL.len() {
+            // `None` força um run implícito novo a cada volta (ver o teste
+            // abaixo).
+            let t = ws.new_tab(None, "zsh", None, 0);
+            let color = ws.next_auto_color();
+            assert!(!seen.contains(&color), "{color:?} repetiu antes da hora");
+            seen.push(color);
+            ws.group_tabs(&[t], "g", color).unwrap();
+        }
+        assert_eq!(seen, GroupColor::ALL);
     }
 
-    // ADR-0020 §5: passado o sexto grupo, repete a menos usada, empate no
-    // menor índice.
+    // ADR-0020 §5: passado o último grupo da paleta, repete a menos usada,
+    // empate no menor índice.
     #[test]
     fn auto_color_repeats_least_used_after_palette_exhausted() {
         let mut ws = Workspace::new();
-        for _ in 0..7 {
+        for _ in 0..GroupColor::ALL.len() + 1 {
             // `None` força um run implícito novo a cada volta -- se
             // usasse `append_tab`, a aba cairia no grupo explícito que a
             // volta anterior acabou de criar (ela continua ativa).
@@ -2039,13 +2044,13 @@ mod tests {
             let color = ws.next_auto_color();
             ws.group_tabs(&[t], "g", color).unwrap();
         }
-        // 7 grupos, 6 cores: uma cor aparece 2x, as outras 5 uma vez cada.
-        let mut counts = [0u32; 6];
+        // 11 grupos, 10 cores: uma cor aparece 2x, as outras 9 uma vez cada.
+        let mut counts = [0u32; GroupColor::ALL.len()];
         for g in ws.groups() {
             counts[g.color().unwrap().index()] += 1;
         }
-        assert_eq!(counts.iter().filter(|&&c| c == 2).count(), 1);
-        assert_eq!(counts.iter().filter(|&&c| c == 1).count(), 5);
+        assert_eq!(counts[0], 2, "empate vai para o menor índice");
+        assert_eq!(counts.iter().filter(|&&c| c == 1).count(), 9);
     }
 
     // Cenário de aceite (RF-2.20): mover aba pra outro grupo cruza

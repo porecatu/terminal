@@ -320,7 +320,7 @@ pub(crate) fn start_step(state: PaneState) -> Result<(), ErrorCode> {
 // execution is in `app_remote.rs`, through the function the local gesture
 // calls.
 
-/// The color of a `new-group`/`set-group-color`: an index into the six
+/// The color of a `new-group`/`set-group-color`: an index into the ten
 /// colors of the palette (`theme.group_colors`), anything else is
 /// `invalid-argument`.
 pub(crate) fn parse_group_color(index: u64) -> Result<GroupColor, ErrorCode> {
@@ -1037,10 +1037,10 @@ mod tests {
     }
 
     #[test]
-    fn a_color_is_an_index_into_the_six_of_the_palette() {
+    fn a_color_is_an_index_into_the_ten_of_the_palette() {
         assert_eq!(parse_group_color(0), Ok(GroupColor::ALL[0]));
-        assert_eq!(parse_group_color(5), Ok(GroupColor::ALL[5]));
-        assert_eq!(parse_group_color(6), Err(ErrorCode::InvalidArgument));
+        assert_eq!(parse_group_color(9), Ok(GroupColor::ALL[9]));
+        assert_eq!(parse_group_color(10), Err(ErrorCode::InvalidArgument));
         assert_eq!(parse_group_color(u64::MAX), Err(ErrorCode::InvalidArgument));
     }
 
@@ -1221,7 +1221,7 @@ mod tests {
         );
         // A color outside the palette.
         assert_eq!(
-            new_group(&[1], Some(6), never_busy),
+            new_group(&[1], Some(10), never_busy),
             Err(ErrorCode::InvalidArgument)
         );
     }

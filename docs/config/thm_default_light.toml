@@ -72,12 +72,16 @@ glass_border = "#ffffff"
 border = "#ccd0da"
 ungrouped_color = "#8c8fa1"
 palette = [
-  { name = "vermelho", color = "#ef8a8a" },
-  { name = "amarelo", color = "#e0b060" },
-  { name = "ciano", color = "#5ed3bc" },
-  { name = "azul", color = "#6fa8f5" },
-  { name = "roxo", color = "#a68cf0" },
-  { name = "verde", color = "#86c56a" },
+  { name = "vermelho", color = "#ef5350" },
+  { name = "laranja", color = "#ffa726" },
+  { name = "amarelo", color = "#ffee58" },
+  { name = "verde", color = "#66bb6a" },
+  { name = "verde-azulado", color = "#26a69a" },
+  { name = "ciano", color = "#26c6da" },
+  { name = "azul", color = "#42a5f5" },
+  { name = "indigo", color = "#5c6bc0" },
+  { name = "roxo", color = "#ab47bc" },
+  { name = "rosa", color = "#ec407a" },
 ]
 
 [notices]

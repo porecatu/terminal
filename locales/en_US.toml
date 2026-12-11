@@ -556,11 +556,15 @@ updating_repository = "Updating repository"
 # Nomes das cores da paleta de grupo (só o leitor de tela os lê).
 [color]
 red = "Red"
+orange = "Orange"
 yellow = "Yellow"
+green = "Green"
+teal = "Teal"
 cyan = "Cyan"
 blue = "Blue"
+indigo = "Indigo"
 purple = "Purple"
-green = "Green"
+pink = "Pink"
 
 [dialog]
 cancel = "Cancel"

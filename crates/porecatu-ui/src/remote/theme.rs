@@ -231,7 +231,10 @@ mod tests {
         let theme = protocol_theme(&ResolvedTermPalette::from_config(&config), &chrome);
         assert_eq!(
             theme.group_colors,
-            [0xef8a8a, 0xe0b060, 0x5ed3bc, 0x6fa8f5, 0xa68cf0, 0x86c56a]
+            [
+                0xef5350, 0xffa726, 0xffee58, 0x66bb6a, 0x26a69a, 0x26c6da, 0x42a5f5, 0x5c6bc0,
+                0xab47bc, 0xec407a
+            ]
         );
         for color in GroupColor::ALL {
             assert_eq!(

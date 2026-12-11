@@ -59,7 +59,8 @@ pub struct Groups {
     pub collapsed_indicator: bool,
     pub collapsed_indicator_size: i32,
 
-    /// Seis cores, na ordem do design (RF-4.18, RF-2.4).
+    /// Dez cores, na ordem do design (RF-4.18, RF-2.4): o tom 400 da paleta
+    /// Material Design, um por `GroupColor`.
     #[serde(skip_deserializing)]
     pub palette: Vec<GroupPaletteEntry>,
     /// Cor usada por abas fora de qualquer grupo (grupo implícito,
@@ -99,27 +100,43 @@ impl Default for Groups {
             palette: vec![
                 GroupPaletteEntry {
                     name: "vermelho".to_owned(),
-                    color: Color::hex("#ef8a8a"),
+                    color: Color::hex("#ef5350"),
+                },
+                GroupPaletteEntry {
+                    name: "laranja".to_owned(),
+                    color: Color::hex("#ffa726"),
                 },
                 GroupPaletteEntry {
                     name: "amarelo".to_owned(),
-                    color: Color::hex("#e0b060"),
-                },
-                GroupPaletteEntry {
-                    name: "ciano".to_owned(),
-                    color: Color::hex("#5ed3bc"),
-                },
-                GroupPaletteEntry {
-                    name: "azul".to_owned(),
-                    color: Color::hex("#6fa8f5"),
-                },
-                GroupPaletteEntry {
-                    name: "roxo".to_owned(),
-                    color: Color::hex("#a68cf0"),
+                    color: Color::hex("#ffee58"),
                 },
                 GroupPaletteEntry {
                     name: "verde".to_owned(),
-                    color: Color::hex("#86c56a"),
+                    color: Color::hex("#66bb6a"),
+                },
+                GroupPaletteEntry {
+                    name: "verde-azulado".to_owned(),
+                    color: Color::hex("#26a69a"),
+                },
+                GroupPaletteEntry {
+                    name: "ciano".to_owned(),
+                    color: Color::hex("#26c6da"),
+                },
+                GroupPaletteEntry {
+                    name: "azul".to_owned(),
+                    color: Color::hex("#42a5f5"),
+                },
+                GroupPaletteEntry {
+                    name: "indigo".to_owned(),
+                    color: Color::hex("#5c6bc0"),
+                },
+                GroupPaletteEntry {
+                    name: "roxo".to_owned(),
+                    color: Color::hex("#ab47bc"),
+                },
+                GroupPaletteEntry {
+                    name: "rosa".to_owned(),
+                    color: Color::hex("#ec407a"),
                 },
             ],
             ungrouped_color: Color::hex("#7b838f"),
@@ -135,7 +152,7 @@ mod tests {
     #[test]
     fn default_matches_example_toml() {
         let groups = Groups::default();
-        assert_eq!(groups.palette.len(), 6);
+        assert_eq!(groups.palette.len(), 10);
         assert_eq!(groups.palette[0].name, "vermelho");
         assert_eq!(groups.tint_strength, 1.0);
         assert_eq!(groups.ungrouped_color, Color::hex("#7b838f"));

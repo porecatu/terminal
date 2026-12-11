@@ -6426,6 +6426,7 @@ impl WindowState {
                 tab_bar::TabBarHit::GroupNewTab(_)
                     | tab_bar::TabBarHit::UngroupedNewTab
                     | tab_bar::TabBarHit::CloseButton(_)
+                    | tab_bar::TabBarHit::CollapsedTab(_)
             )
         })
     }
@@ -6569,6 +6570,16 @@ impl WindowState {
                     self.group_context_menu = Some(GroupContextMenu::new(id, logical_point));
                     self.hover.dismiss();
                 }
+                // ADR-0129: the button of a hidden tab sits on the pill of its
+                // group, and the tab has no menu of its own while hidden (rename
+                // and close need it on the bar), so the menu is the group's.
+                TabBarHit::CollapsedTab(tab) => {
+                    if let Some(group) = self.workspace.group_of_tab(tab) {
+                        self.close_all_popovers();
+                        self.group_context_menu = Some(GroupContextMenu::new(group, logical_point));
+                        self.hover.dismiss();
+                    }
+                }
                 TabBarHit::GroupNewTab(_) | TabBarHit::UngroupedNewTab => {
                     // RF-7.8: the menu belongs to the group of the `+` hit.
                     if let Some(target) = profile_menu::target_for_hit(hit)
@@ -6672,6 +6683,16 @@ impl WindowState {
             // o mesmo botão (ramo `!pressed` de `dispatch_mouse_input`).
             TabBarHit::CloseButton(id) => {
                 self.pressed_bar_button = Some(TabBarHit::CloseButton(id));
+                NewTabRequest::None
+            }
+            // ADR-0129: same as the close button -- the press arms, the
+            // release over the same button activates the tab (and so expands
+            // its group). Not a drag handle, unlike the pill around it.
+            TabBarHit::CollapsedTab(id) => {
+                if self.rename.editing_tab().is_some() {
+                    self.commit_rename();
+                }
+                self.pressed_bar_button = Some(TabBarHit::CollapsedTab(id));
                 NewTabRequest::None
             }
             TabBarHit::Pill(id) => {
@@ -15513,6 +15534,13 @@ impl App {
                                 &self.config,
                                 &self.config.project_file,
                             );
+                        }
+                        // ADR-0129: the click on the button of a hidden tab is the
+                        // click on a tab of the bar (RF-2.3): it activates it,
+                        // which expands the group (RF-2.17).
+                        Some(tab_bar::TabBarHit::CollapsedTab(id)) => {
+                            state.activate_tab_by_click(id, self.gpu.as_mut(), &self.style);
+                            state.task_manager_tab_click = true;
                         }
                         Some(tab_bar::TabBarHit::CloseButton(id)) => {
                             match state.close_tab_via_button(

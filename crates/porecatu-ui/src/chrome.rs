@@ -521,12 +521,24 @@ pub fn paint(
             let live_name = group_editor
                 .filter(|e| e.group == group.id)
                 .map(GroupEditor::name_buffer);
+            // ADR-0129: each icon of a collapsed group is a button; the one
+            // under the cursor (and the one armed by the press) is painted.
+            let hovered_icon = match hover {
+                Some(tab_bar::TabBarHit::CollapsedTab(id)) => Some(id),
+                _ => None,
+            };
+            let pressed_icon = if hovered_icon.is_some() && pressed_bar_button == hover {
+                hovered_icon
+            } else {
+                None
+            };
             paint_group_pill(
                 pill,
                 pal,
                 style,
                 live_name,
                 style.pill_font_size,
+                (hovered_icon, pressed_icon),
                 dx,
                 measurer,
                 &mut out,
@@ -1035,6 +1047,7 @@ pub fn paint(
             style,
             None,
             style.pill_font_size,
+            (None, None),
             ghost_dx,
             measurer,
             &mut out,
@@ -1767,6 +1780,7 @@ fn paint_group_pill(
     style: &TabBarStyle,
     live_name: Option<&str>,
     name_font_size: f32,
+    (hovered_icon, pressed_icon): (Option<TabId>, Option<TabId>),
     dx: f32,
     measurer: &mut porecatu_render::TextMeasurer,
     out: &mut Vec<Primitive>,
@@ -1786,9 +1800,11 @@ fn paint_group_pill(
         size_px: name_font_size,
         color: pal.group_new_tab_icon,
     }));
-    // Um ícone por aba colapsada (`icons` é vazio com o grupo expandido):
-    // `monitor`, `monitor-dot` na cor do indicador quando há atividade ou
-    // campainha, ou `monitor-smartphone` quando um celular vê a aba.
+    // Um botão por aba colapsada (`icons` é vazio com o grupo expandido), ADR-0129:
+    // quadrado como o "+" do grupo, com o fundo de hover/pressionado dos
+    // botões de janela. O ícone é `monitor`, `monitor-dot` na cor do
+    // indicador quando há atividade ou campainha, ou `monitor-smartphone`
+    // quando um celular vê a aba.
     let em = tab_bar::collapsed_icon_em(style);
     for (i, kind) in pill.icons.iter().enumerate() {
         let (icon, color) = match kind {
@@ -1801,6 +1817,21 @@ fn paint_group_pill(
             CollapsedTabIcon::Remote => (icon::MONITOR_SMARTPHONE, pal.dialog_focus_ring),
         };
         let slot = shift(tab_bar::collapsed_icon_box(pill, i, style), dx);
+        let tab = pill.icon_tabs.get(i).copied();
+        let state = (
+            tab.is_some() && tab == hovered_icon,
+            tab.is_some() && tab == pressed_icon,
+        );
+        let bg = zone_button_background(state, false, pal);
+        if bg != palette::TRANSPARENT {
+            out.push(Primitive::RoundedQuad(RoundedQuad {
+                rect: slot,
+                radius: style.tab_corner_radius,
+                color: bg,
+                border_color: palette::TRANSPARENT,
+                border_width: 0.0,
+            }));
+        }
         let mut origin = icon.centered_origin(slot, em);
         if *kind == CollapsedTabIcon::Remote {
             origin.1 -= icon::MONITOR_SMARTPHONE_DROP_EM * em;
@@ -2780,6 +2811,47 @@ mod tests {
             tab_bar::collapsed_icon_em(&style),
         );
         assert_eq!(runs[0].origin, expected);
+    }
+
+    /// ADR-0129: cada ícone de aba do grupo colapsado é um botão quadrado: em
+    /// repouso sem fundo, com hover e pressionado o fundo dos botões de janela,
+    /// só no botão sob o cursor.
+    #[test]
+    fn a_collapsed_group_icon_button_reveals_its_background_on_hover() {
+        let style = TabBarStyle::DEFAULT;
+        let pal = default_palette();
+        let mut ws = Workspace::new();
+        let a = ws.append_tab("a", None);
+        let b = ws.append_tab("b", None);
+        let group = ws.group_tabs(&[a, b], "col", GroupColor::Cyan).unwrap();
+        ws.collapse_group(group, true);
+        let mut m = TextMeasurer::new();
+        let layout = tab_bar::fit_width(&ws, &style, 800.0, &mut m, false);
+        let pill = layout.groups[0].pill.as_ref().unwrap();
+        let dx = tab_bar::track_shift(&style, false, 0);
+        let button = |i: usize| shift(tab_bar::collapsed_icon_box(pill, i, &style), dx);
+        let with_bg = |out: &[Primitive], bg: Color, rect: Rect| {
+            rounded_quads(out)
+                .iter()
+                .any(|q| q.rect == rect && q.color == bg)
+        };
+
+        let rest = paint_bar(&ws, &style, None);
+        assert!(!with_bg(&rest, pal.window_button_hover_bg, button(0)));
+
+        let hover = paint_bar(&ws, &style, Some(tab_bar::TabBarHit::CollapsedTab(a)));
+        assert!(with_bg(&hover, pal.window_button_hover_bg, button(0)));
+        assert!(!with_bg(&hover, pal.window_button_hover_bg, button(1)));
+        let hovered = hover
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::RoundedQuad(q) if q.rect == button(0) => Some(q),
+                _ => None,
+            })
+            .next()
+            .unwrap();
+        assert_eq!(hovered.rect.width, hovered.rect.height, "quadrado");
+        assert_eq!(hovered.rect.width, style.right_zone_button_size);
     }
 
     /// Colapsado, cada aba escolhe o ícone: `monitor-smartphone` se um celular

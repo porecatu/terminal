@@ -533,11 +533,15 @@ updating_repository = "Repository wird aktualisiert"
 
 [color]
 red = "Rot"
+orange = "Orange"
 yellow = "Gelb"
+green = "Grün"
+teal = "Blaugrün"
 cyan = "Cyan"
 blue = "Blau"
+indigo = "Indigo"
 purple = "Violett"
-green = "Grün"
+pink = "Rosa"
 
 [dialog]
 cancel = "Abbrechen"

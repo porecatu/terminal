@@ -129,7 +129,9 @@
 | [0125](0125-tela-de-configuracoes-como-dialogo-modal-no-linux.md) | Tela de configurações como diálogo modal no Linux: `set_parent` + `xdg_dialog_v1.set_modal` (Wayland) e `WM_TRANSIENT_FOR` + `_NET_WM_STATE_MODAL` (X11), por patch do `winit` 0.30.13 vendorizado | Aceito — verificado num GNOME 48 headless (Wayland e Xwayland); i3, KDE, sway e GNOME físico não; aval visual do dono pendente · revisa ADR-0124 §4 (**parcial**) |
 | [0126](0126-gerenciador-de-mosaico-e-editor-de-perfil-no-x11.md) | Gerenciador de mosaico: só o botão de fechar na barra; e a tela de configurações sem alvo de ponteiro sob o editor de perfil no X11 | Aceito — verificado no i3 (X11); aval visual dado |
 | [0127](0127-borda-do-botao-do-app-ligado.md) | Botão do app ligado: borda preta de 1px no lugar da sombra interna, que quebrava em escala fracionária | Aceito — verificado só por teste automatizado; aval visual do dono pendente |
-| [0128](0128-icone-por-aba-no-grupo-colapsado.md) | Grupo colapsado: um ícone de monitor por aba (`monitor`, `monitor-dot` com atividade, `monitor-smartphone` com celular vendo, que vence), no lugar do ponto | Aceito — verificado só por teste automatizado; aval visual do dono pendente |
+| [0128](0128-icone-por-aba-no-grupo-colapsado.md) | Grupo colapsado: um ícone de monitor por aba (`monitor`, `monitor-dot` com atividade, `monitor-smartphone` com celular vendo, que vence), no lugar do ponto | Aceito — verificado só por teste automatizado; aval visual do dono pendente · caixa, clique e largura revistos por ADR-0129 (**parcial**: o ícone é um botão quadrado) |
+| [0129](0129-icone-da-aba-colapsada-como-botao.md) | Grupo colapsado: o ícone de cada aba é um botão quadrado (hover, pressionado) que expande o grupo e ativa a aba | Aceito — verificado só por teste automatizado; aval visual do dono pendente |
+| [0130](0130-paleta-de-grupos-material-400.md) | Paleta de grupos: dez cores, tom 400 do Material Design, numa fileira só no editor (popover de 380px) | Aceito — verificado só por teste automatizado; aval visual do dono pendente |
 
 ## Convenção
 

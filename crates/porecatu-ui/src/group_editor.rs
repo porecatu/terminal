@@ -22,7 +22,7 @@
 //! `selected_color`/`selected_action` mais `Enter` (ou clique), do lado de
 //! fora deste módulo, tocam o `Workspace`.
 
-use porecatu_core::GroupId;
+use porecatu_core::{GroupColor, GroupId};
 
 use crate::group_menu::{EDITOR_ACTION_ORDER, GroupAction};
 use crate::text_field::TextFieldState;
@@ -42,8 +42,8 @@ const REGION_ORDER: [EditorRegion; 3] = [
     EditorRegion::Actions,
 ];
 
-/// Seis swatches na mesma ordem de `GroupColor::ALL` (`porecatu-core`).
-const SWATCH_COUNT: usize = 6;
+/// Um swatch por cor, na mesma ordem de `GroupColor::ALL` (`porecatu-core`).
+const SWATCH_COUNT: usize = GroupColor::ALL.len();
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupEditor {
@@ -260,12 +260,12 @@ mod tests {
     }
 
     #[test]
-    fn move_highlight_in_swatches_wraps_at_six() {
-        let mut editor = GroupEditor::new(g(), "", 5, EditorRegion::Swatches);
+    fn move_highlight_in_swatches_wraps_at_ten() {
+        let mut editor = GroupEditor::new(g(), "", 9, EditorRegion::Swatches);
         editor.move_highlight(1);
         assert_eq!(editor.swatch_highlight(), 0);
         editor.move_highlight(-1);
-        assert_eq!(editor.swatch_highlight(), 5);
+        assert_eq!(editor.swatch_highlight(), 9);
     }
 
     #[test]

@@ -18,6 +18,19 @@ primeiro release.
 
 ### Mudado
 
+- **Paleta de grupos: dez cores, tom 400 do Material Design**
+  ([ADR-0130](docs/adr/0130-paleta-de-grupos-material-400.md)): vermelho,
+  laranja, amarelo, verde, verde-azulado, ciano, azul, indigo, roxo e rosa. O
+  editor de grupo mostra os dez numa fileira só (`[appearance.group_editor]
+  width` 286 → 380, piso do layout). Sessões salvas continuam valendo; um tema
+  do usuário com seis entradas completa o resto com a paleta padrão. Aval
+  visual do dono pendente.
+- **Grupo colapsado: o ícone de cada aba é um botão quadrado**
+  ([ADR-0129](docs/adr/0129-icone-da-aba-colapsada-como-botao.md)), de 30px
+  como o "+" do grupo, com hover e pressionado. Clicar nele ativa a aba e
+  expande o grupo; clique direito abre o menu do grupo. Os botões ficam
+  encostados, sem gap, e a folga até a borda da pílula é de 2px. A pílula fica mais
+  larga. Aval visual do dono pendente.
 - **Grupo colapsado mostra um ícone de monitor por aba, no lugar do ponto**
   ([ADR-0128](docs/adr/0128-icone-por-aba-no-grupo-colapsado.md)): `monitor`
   para a aba comum, `monitor-dot` (na cor do indicador) com atividade ou

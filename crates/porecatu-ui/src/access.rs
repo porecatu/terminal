@@ -204,11 +204,15 @@ fn session_picker_row_id(index: usize) -> NodeId {
 fn color_name(catalog: &Catalog, color: GroupColor) -> String {
     match color {
         GroupColor::Red => msg::color::red(catalog),
+        GroupColor::Orange => msg::color::orange(catalog),
         GroupColor::Yellow => msg::color::yellow(catalog),
+        GroupColor::Green => msg::color::green(catalog),
+        GroupColor::Teal => msg::color::teal(catalog),
         GroupColor::Cyan => msg::color::cyan(catalog),
         GroupColor::Blue => msg::color::blue(catalog),
+        GroupColor::Indigo => msg::color::indigo(catalog),
         GroupColor::Purple => msg::color::purple(catalog),
-        GroupColor::Green => msg::color::green(catalog),
+        GroupColor::Pink => msg::color::pink(catalog),
     }
 }
 

@@ -66,8 +66,9 @@ pub(crate) const PILL_COUNT_FONT: FontFace = FontFace::System {
     weight: SansWeight::Regular,
 };
 pub(crate) const PILL_COUNT_FONT_SIZE: f32 = 10.0;
-/// Pedido do usuário (experimento visual): espaço horizontal entre os ícones
-/// de aba de um grupo colapsado e os componentes ao redor deles.
+/// Pedido do usuário (experimento visual): espaço horizontal entre o nome do
+/// grupo e o primeiro botão de aba da pílula colapsada. À direita do último
+/// botão a folga é só `tab_gap / 2` (ADR-0129).
 const COLLAPSED_ICONS_GAP: f32 = 8.0;
 
 /// Qual dos dois indicadores da aba (espec. §2.17, RF-1.20/RF-1.21) mostrar.
@@ -104,23 +105,26 @@ pub(crate) fn collapsed_icon_em(style: &TabBarStyle) -> f32 {
     style.icon_em_size * crate::chrome::ZONE_ICON_SCALE
 }
 
-/// Largura reservada para **cada** ícone de aba da pílula colapsada: a do
-/// maior dos três desenhos, para que a pílula não mude de largura quando uma
-/// aba troca de `monitor` para `monitor-dot` ou `monitor-smartphone`.
+/// Lado do botão de cada aba da pílula colapsada (ADR-0129): o quadrado do
+/// "+" do grupo, `right_zone_button_size`. É maior que o maior dos três
+/// desenhos (`icon::WIDEST_COLLAPSED_TAB_INK_EM`), então a pílula continua sem
+/// mudar de largura quando uma aba troca de `monitor` para `monitor-dot` ou
+/// `monitor-smartphone`.
 pub(crate) fn collapsed_icon_slot(style: &TabBarStyle) -> f32 {
-    porecatu_render::icon::WIDEST_COLLAPSED_TAB_INK_EM * collapsed_icon_em(style)
+    style.right_zone_button_size
 }
 
-/// A caixa do `index`-ésimo ícone da pílula, em coordenadas de conteúdo:
-/// `collapsed_icon_slot` de largura, `tab_gap` entre eles e a altura da
-/// pílula (o ícone é centrado nela).
+/// O botão da `index`-ésima aba da pílula, em coordenadas de conteúdo: um
+/// **quadrado** de `collapsed_icon_slot`, encostados um no outro (sem gap), centrado na
+/// vertical da pílula (como o "+" do grupo na aba). É o alvo do clique, o
+/// fundo de hover/pressionado e a caixa onde o ícone é centrado.
 pub(crate) fn collapsed_icon_box(pill: &GroupPillRect, index: usize, style: &TabBarStyle) -> Rect {
-    let slot = collapsed_icon_slot(style);
+    let side = collapsed_icon_slot(style);
     Rect {
-        x: pill.icons_origin_x + index as f32 * (slot + style.tab_gap),
-        y: pill.rect.y,
-        width: slot,
-        height: pill.rect.height,
+        x: pill.icons_origin_x + index as f32 * side,
+        y: pill.rect.y + (pill.rect.height - side) / 2.0,
+        width: side,
+        height: side,
     }
 }
 
@@ -691,8 +695,8 @@ pub struct GroupPillRect {
     /// `TabRect::label_truncated`.
     pub name_truncated: bool,
     /// X do primeiro ícone de aba colapsada -- só significativo quando
-    /// `icons` não é vazio. Os ícones seguem à direita, `collapsed_icon_slot`
-    /// de largura e `tab_gap` entre eles (ver [`collapsed_icon_box`]).
+    /// `icons` não é vazio. Os botões seguem à direita, `collapsed_icon_slot`
+    /// de largura e sem gap entre eles (ver [`collapsed_icon_box`]).
     pub icons_origin_x: f32,
     /// Um ícone por aba do grupo, na ordem das abas, **só colapsado** (vazio
     /// expandido). O de uma aba com atividade/campainha pendente leva a cor
@@ -702,6 +706,9 @@ pub struct GroupPillRect {
     /// A aba de cada ícone, na mesma ordem (`len() == icons.len()`): é o que o
     /// tooltip do ícone (o título da aba) precisa para saber de quem é.
     pub icon_tabs: Vec<TabId>,
+    /// O botão de cada ícone (ADR-0129), na mesma ordem: o alvo do clique
+    /// ([`hit_test`], que não conhece o estilo) e o fundo de hover.
+    pub icon_rects: Vec<Rect>,
 }
 
 /// O layout inteiro da trilha: um por redraw da barra, construído por
@@ -731,8 +738,8 @@ pub struct TabBarLayout {
 }
 
 /// O que um ponto da trilha atinge, em prioridade: botão de fechar antes
-/// do corpo da aba (eles se sobrepõem), corpo da aba, pílula, botão de
-/// nova aba do grupo.
+/// do corpo da aba (eles se sobrepõem), corpo da aba, botão de aba da pílula
+/// colapsada, pílula, botão de nova aba do grupo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabBarHit {
     Tab(TabId),
@@ -741,6 +748,10 @@ pub enum TabBarHit {
     /// o alvo é a pílula inteira, sem sub-região própria pro caret
     /// (RF-2.13, `docs/reference/acoes.md`: "o alvo é a pílula clicada").
     Pill(GroupId),
+    /// O botão de uma aba na pílula de um grupo **colapsado** (ADR-0129): um
+    /// botão quadrado, como o "+", que ao soltar ativa a aba (e com isso
+    /// expande o grupo). Tem prioridade sobre a pílula, que o contém.
+    CollapsedTab(TabId),
     /// Botão "+" ao final de um grupo -- `group.new_tab` nesse grupo
     /// específico.
     GroupNewTab(GroupId),
@@ -876,12 +887,12 @@ pub fn layout_viewed(
             let icons_origin_x = px + COLLAPSED_ICONS_GAP;
             let icon_count = icons.len();
             if icon_count > 0 {
-                // 8px entre os ícones e cada vizinho (o nome, à esquerda; a
-                // borda da pílula, à direita, no lugar do padding direito).
+                // 8px entre o nome e o primeiro botão; os botões são
+                // contíguos e a folga até a borda da pílula é `tab_gap / 2`,
+                // bem menor que o padding direito de antes (ADR-0129).
                 px += COLLAPSED_ICONS_GAP
                     + icon_count as f32 * collapsed_icon_slot(style)
-                    + (icon_count - 1) as f32 * style.tab_gap
-                    + COLLAPSED_ICONS_GAP;
+                    + style.tab_gap / 2.0;
             } else {
                 px += style.pill_padding_right;
             }
@@ -893,7 +904,7 @@ pub fn layout_viewed(
                 height: pill_height,
             };
             inner_x = px;
-            Some(GroupPillRect {
+            let mut pill = GroupPillRect {
                 rect: pill_rect,
                 name_origin,
                 name,
@@ -905,7 +916,12 @@ pub fn layout_viewed(
                     Vec::new()
                 },
                 icons,
-            })
+                icon_rects: Vec::new(),
+            };
+            pill.icon_rects = (0..pill.icons.len())
+                .map(|i| collapsed_icon_box(&pill, i, style))
+                .collect();
+            Some(pill)
         } else {
             None
         };
@@ -2186,7 +2202,17 @@ pub fn hit_test(layout: &TabBarLayout, point: (f32, f32)) -> Option<TabBarHit> {
         if let Some(pill) = &group.pill
             && rect_contains(pill.rect, point)
         {
-            return Some(TabBarHit::Pill(group.id));
+            // ADR-0129: os botões das abas escondidas moram dentro da
+            // pílula e vencem o clique dela.
+            let button = pill
+                .icon_rects
+                .iter()
+                .zip(&pill.icon_tabs)
+                .find(|&(&rect, _)| rect_contains(rect, point));
+            return Some(match button {
+                Some((_, &tab)) => TabBarHit::CollapsedTab(tab),
+                None => TabBarHit::Pill(group.id),
+            });
         }
     }
     for group in &layout.groups {
@@ -4512,8 +4538,8 @@ mod tests {
         assert!(pill.icons.is_empty(), "expandido não tem ícones");
     }
 
-    /// Colapsado: um ícone por aba à direita do nome, com 8px até o nome e
-    /// 8px até a borda da pílula, e `tab_gap` entre os ícones. Expandido não
+    /// Colapsado: um botão por aba à direita do nome, com 8px até o nome, sem
+    /// gap entre os botões e `tab_gap / 2` até a borda da pílula. Expandido não
     /// reserva nada além do padding direito.
     #[test]
     fn collapsed_group_icons_sit_right_of_the_name_with_8px_gaps() {
@@ -4545,19 +4571,77 @@ mod tests {
             pill.name_origin.0 + name_width + COLLAPSED_ICONS_GAP
         ));
         let slot = collapsed_icon_slot(&style);
-        let icons_width = 3.0 * slot + 2.0 * style.tab_gap;
+        let icons_width = 3.0 * slot;
         assert!(near(
             pill.rect.x + pill.rect.width,
-            pill.icons_origin_x + icons_width + COLLAPSED_ICONS_GAP,
+            pill.icons_origin_x + icons_width + style.tab_gap / 2.0,
         ));
         assert_eq!(COLLAPSED_ICONS_GAP, 8.0);
-        // Cada caixa de ícone tem a altura da pílula (o ícone é centrado nela)
-        // e começa `slot + tab_gap` depois da anterior.
+        // Cada botão é um quadrado de `slot` (ADR-0129), centrado na vertical da
+        // pílula, e começa `slot` depois do anterior (sem gap).
         let first = collapsed_icon_box(pill, 0, &style);
         let third = collapsed_icon_box(pill, 2, &style);
         assert!(near(first.x, pill.icons_origin_x));
-        assert!(near(third.x - first.x, 2.0 * (slot + style.tab_gap)));
-        assert_eq!((first.y, first.height), (pill.rect.y, pill.rect.height));
+        assert!(near(third.x - first.x, 2.0 * slot));
+        assert_eq!((first.width, first.height), (slot, slot));
+        assert_eq!(slot, style.right_zone_button_size);
+        assert!(near(
+            first.y - pill.rect.y,
+            pill.rect.y + pill.rect.height - (first.y + first.height)
+        ));
+    }
+
+    /// ADR-0129: over the button of a hidden tab the hit is that tab, not the
+    /// pill; over the name or the pill's edge it is still the pill.
+    #[test]
+    fn hit_test_collapsed_tab_button_wins_over_the_pill() {
+        let mut ws = Workspace::new();
+        let a = ws.append_tab("a", None);
+        let b = ws.append_tab("b", None);
+        let group = ws.group_tabs(&[a, b], "col", GroupColor::Cyan).unwrap();
+        ws.collapse_group(group, true);
+        let style = TabBarStyle::DEFAULT;
+        let mut m = porecatu_render::TextMeasurer::new();
+        let layout = layout(&ws, &style, &mut m);
+        let pill = layout.groups[0].pill.as_ref().unwrap();
+        for (i, tab) in [a, b].into_iter().enumerate() {
+            let button = collapsed_icon_box(pill, i, &style);
+            assert_eq!(
+                layout.groups[0].pill.as_ref().unwrap().icon_rects[i],
+                button
+            );
+            let center = (
+                button.x + button.width / 2.0,
+                button.y + button.height / 2.0,
+            );
+            assert_eq!(
+                hit_test(&layout, center),
+                Some(TabBarHit::CollapsedTab(tab))
+            );
+        }
+        let name = (
+            pill.name_origin.0 + 1.0,
+            pill.rect.y + pill.rect.height / 2.0,
+        );
+        assert_eq!(hit_test(&layout, name), Some(TabBarHit::Pill(group)));
+        // No gap between buttons, and `tab_gap / 2` between the last one and the
+        // pill's right edge: the strip above/below a button (the pill is
+        // taller), that margin and the 8px before the first one are the
+        // pill's.
+        let first = collapsed_icon_box(pill, 0, &style);
+        let last = collapsed_icon_box(pill, 1, &style);
+        assert_eq!(first.x + first.width, last.x);
+        assert_eq!(
+            last.x + last.width + style.tab_gap / 2.0,
+            pill.rect.x + pill.rect.width
+        );
+        let margin = (last.x + last.width + 1.0, last.y + 5.0);
+        assert_eq!(hit_test(&layout, margin), Some(TabBarHit::Pill(group)));
+        let above = (first.x + 5.0, pill.rect.y + 0.5);
+        assert!(above.1 < first.y);
+        assert_eq!(hit_test(&layout, above), Some(TabBarHit::Pill(group)));
+        let before = (first.x - 1.0, first.y + 5.0);
+        assert_eq!(hit_test(&layout, before), Some(TabBarHit::Pill(group)));
     }
 
     /// A caixa de cada ícone é a do **maior** dos três desenhos: nenhum deles

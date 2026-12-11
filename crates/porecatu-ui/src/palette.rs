@@ -253,7 +253,7 @@ pub struct ResolvedPalette {
     /// de antes desta etapa): mesmo tom neutro de contorno, nenhuma chave
     /// própria para o botão.
     pub new_tab_border: Color,
-    group_colors: [Color; 6],
+    group_colors: [Color; GroupColor::ALL.len()],
     ungrouped_group_color: Color,
 
     // Botões de janela (ADR-0027, `[appearance.window_controls]`)
@@ -369,9 +369,20 @@ impl ResolvedPalette {
         let task_manager = &config.appearance.task_manager;
         let remote = &config.appearance.remote;
 
-        let mut group_colors = [TRANSPARENT; 6];
-        for (slot, entry) in group_colors.iter_mut().zip(groups.palette.iter()) {
-            *slot = cvt(entry.color);
+        // Um tema do usuário escrito para a paleta antiga (menos entradas que
+        // `GroupColor::ALL`) completa o que falta com a paleta padrão, em vez
+        // de deixar um swatch transparente.
+        let mut group_colors = [TRANSPARENT; GroupColor::ALL.len()];
+        let fallback = (groups.palette.len() < group_colors.len())
+            .then(|| porecatu_config::Config::default().appearance.groups.palette);
+        for (index, slot) in group_colors.iter_mut().enumerate() {
+            let entry = groups
+                .palette
+                .get(index)
+                .or_else(|| fallback.as_ref().and_then(|palette| palette.get(index)));
+            if let Some(entry) = entry {
+                *slot = cvt(entry.color);
+            }
         }
 
         Self {
@@ -493,14 +504,7 @@ impl ResolvedPalette {
     /// mesma ordem de `GroupColor::ALL` (ordem de atribuição automática,
     /// ADR-0020 §5). Chamado por grupo, por frame -- não por célula.
     pub fn group_color(&self, color: GroupColor) -> Color {
-        match color {
-            GroupColor::Red => self.group_colors[0],
-            GroupColor::Yellow => self.group_colors[1],
-            GroupColor::Cyan => self.group_colors[2],
-            GroupColor::Blue => self.group_colors[3],
-            GroupColor::Purple => self.group_colors[4],
-            GroupColor::Green => self.group_colors[5],
-        }
+        self.group_colors[color.index()]
     }
 
     /// `[appearance.groups] ungrouped_color` -- a cor de grupo das abas de
@@ -519,9 +523,25 @@ mod tests {
     #[test]
     fn from_config_resolves_group_palette_in_order() {
         let pal = ResolvedPalette::from_config(&porecatu_config::Config::default());
-        assert_eq!(pal.group_color(GroupColor::Red), hex(0xef, 0x8a, 0x8a));
-        assert_eq!(pal.group_color(GroupColor::Green), hex(0x86, 0xc5, 0x6a));
+        assert_eq!(pal.group_color(GroupColor::Red), hex(0xef, 0x53, 0x50));
+        assert_eq!(pal.group_color(GroupColor::Green), hex(0x66, 0xbb, 0x6a));
+        assert_eq!(pal.group_color(GroupColor::Pink), hex(0xec, 0x40, 0x7a));
         assert_eq!(pal.ungrouped_group_color(), hex(0x7b, 0x83, 0x8f));
+    }
+
+    /// ADR-0130 §4: a theme written for the old six-color palette keeps its six
+    /// and takes the rest from the default, never a transparent swatch.
+    #[test]
+    fn a_short_theme_palette_is_completed_with_the_default() {
+        let mut config = porecatu_config::Config::default();
+        // A one-entry theme whose only color is the default blue.
+        let blue = config.appearance.groups.palette[6].color;
+        config.appearance.groups.palette.truncate(1);
+        config.appearance.groups.palette[0].color = blue;
+        let pal = ResolvedPalette::from_config(&config);
+        assert_eq!(pal.group_color(GroupColor::Red), hex(0x42, 0xa5, 0xf5));
+        assert_eq!(pal.group_color(GroupColor::Orange), hex(0xff, 0xa7, 0x26));
+        assert_eq!(pal.group_color(GroupColor::Pink), hex(0xec, 0x40, 0x7a));
     }
 
     #[test]
@@ -650,12 +670,17 @@ mod tests {
         assert_eq!(pal.settings_chip_background, hex(0x1e, 0x23, 0x2b));
         assert_eq!(pal.settings_footer_separator, hex(0x23, 0x27, 0x2f));
 
-        assert_eq!(pal.group_color(GroupColor::Red), hex(0xef, 0x8a, 0x8a));
-        assert_eq!(pal.group_color(GroupColor::Yellow), hex(0xe0, 0xb0, 0x60));
-        assert_eq!(pal.group_color(GroupColor::Cyan), hex(0x5e, 0xd3, 0xbc));
-        assert_eq!(pal.group_color(GroupColor::Blue), hex(0x6f, 0xa8, 0xf5));
-        assert_eq!(pal.group_color(GroupColor::Purple), hex(0xa6, 0x8c, 0xf0));
-        assert_eq!(pal.group_color(GroupColor::Green), hex(0x86, 0xc5, 0x6a));
+        // ADR-0130: Material Design, tom 400.
+        assert_eq!(pal.group_color(GroupColor::Red), hex(0xef, 0x53, 0x50));
+        assert_eq!(pal.group_color(GroupColor::Orange), hex(0xff, 0xa7, 0x26));
+        assert_eq!(pal.group_color(GroupColor::Yellow), hex(0xff, 0xee, 0x58));
+        assert_eq!(pal.group_color(GroupColor::Green), hex(0x66, 0xbb, 0x6a));
+        assert_eq!(pal.group_color(GroupColor::Teal), hex(0x26, 0xa6, 0x9a));
+        assert_eq!(pal.group_color(GroupColor::Cyan), hex(0x26, 0xc6, 0xda));
+        assert_eq!(pal.group_color(GroupColor::Blue), hex(0x42, 0xa5, 0xf5));
+        assert_eq!(pal.group_color(GroupColor::Indigo), hex(0x5c, 0x6b, 0xc0));
+        assert_eq!(pal.group_color(GroupColor::Purple), hex(0xab, 0x47, 0xbc));
+        assert_eq!(pal.group_color(GroupColor::Pink), hex(0xec, 0x40, 0x7a));
         assert_eq!(pal.ungrouped_group_color(), hex(0x7b, 0x83, 0x8f));
     }
 
