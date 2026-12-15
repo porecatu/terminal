@@ -171,16 +171,126 @@ fn a_destination_that_is_already_a_profile_is_marked_imported() {
 }
 
 #[test]
-fn a_match_block_refuses_the_whole_file_with_its_line() {
+fn a_match_block_no_longer_refuses_the_file_and_stays_out_of_the_list() {
+    let import = read(
+        "Host a\n  HostName a.example\nMatch host b\n  HostName b.example\n",
+        &[],
+    );
+    let aliases: Vec<_> = import.candidates.iter().map(|c| c.alias.as_str()).collect();
+    assert_eq!(aliases, ["a"]);
+    // What is under the `Match` does not leak into the `Host` above it.
+    assert_eq!(import.candidates[0].host, "a.example");
+    assert_eq!(status(&import, "a"), &SshImportStatus::Importable);
+}
+
+#[test]
+fn a_match_on_host_or_originalhost_applies_to_the_candidate_it_names() {
+    let import = read(
+        "Match host db\n  Port 2200\nMatch originalhost web\n  User deploy\nMatch !host web\n  IdentityFile ~/.ssh/id_other\nHost web\n  HostName w.example\nHost db\n  HostName d.example\n",
+        &[],
+    );
+    let web = import.candidates.iter().find(|c| c.alias == "web").unwrap();
+    let db = import.candidates.iter().find(|c| c.alias == "db").unwrap();
+    // `Match host` looks at the HostName obtained so far, which is the alias
+    // here because the `Host` blocks come after the `Match` lines.
+    assert_eq!((web.port, web.user.as_str()), (22, "deploy"));
+    assert_eq!((db.port, db.user.as_str()), (2200, LOCAL));
+    assert_eq!(web.identity_file, "");
+    assert_eq!(db.identity_file, "~/.ssh/id_other");
+}
+
+#[test]
+fn match_all_and_localuser_use_the_local_user_of_the_query() {
+    let text = "Host a\n  HostName a.example\nMatch localuser leo\n  Port 2022\nMatch all\n  User fallback\n";
+    let import = read(text, &[]);
+    assert_eq!(import.candidates[0].port, 2022);
+    assert_eq!(import.candidates[0].user, "fallback");
+
     let home = tempfile::tempdir().unwrap();
+    let path = write(home.path(), ".ssh/config", text);
+    let other = read_ssh_config(&path, home.path(), "someone", &[]).unwrap();
+    assert_eq!(other.candidates[0].port, 22);
+    // No known local user: the block never applies, and nothing fails.
+    let none = read_ssh_config(&path, home.path(), "", &[]).unwrap();
+    assert_eq!(none.candidates[0].port, 22);
+}
+
+#[test]
+fn a_criterion_nobody_decides_disables_only_the_hosts_it_reaches() {
+    for criterion in [
+        "exec \"test -f /etc/office\"",
+        "localnetwork 10.0.0.0/8",
+        "tagged work",
+        "command ls",
+        "version 10.*",
+        "sessiontype shell",
+    ] {
+        let import = read(
+            &format!(
+                "Host inside\n  HostName i.example\nHost outside\n  HostName o.example\nMatch originalhost inside {criterion}\n  Port 2222\n"
+            ),
+            &[],
+        );
+        assert_eq!(
+            status(&import, "inside"),
+            &SshImportStatus::Unsupported(SshImportUnsupported::MatchCriterion),
+            "{criterion}"
+        );
+        // The earlier criterion failed, so the undecided one was never asked.
+        assert_eq!(status(&import, "outside"), &SshImportStatus::Importable);
+    }
+}
+
+#[test]
+fn an_undecided_criterion_comes_before_every_other_reason() {
+    let import = read(
+        "Host h\n  HostName h.example\n  ProxyJump hop\nMatch exec \"true\"\n  Port 2222\n",
+        &[],
+    );
+    assert_eq!(
+        status(&import, "h"),
+        &SshImportStatus::Unsupported(SshImportUnsupported::MatchCriterion)
+    );
+}
+
+#[test]
+fn an_exec_criterion_is_never_run() {
+    let home = tempfile::tempdir().unwrap();
+    let marker = home.path().join("ran");
     let path = write(
         home.path(),
         ".ssh/config",
-        "Host a\n  HostName a.example\nMatch host b\n  HostName b.example\n",
+        &format!(
+            "Host h\n  HostName h.example\nMatch exec \"echo > {}\"\n  Port 2222\n",
+            marker.display().to_string().replace('\\', "/")
+        ),
     );
+    let import = read_ssh_config(&path, home.path(), LOCAL, &[]).unwrap();
+    assert!(!marker.exists());
+    assert_eq!(import.candidates[0].port, 22);
+}
+
+#[test]
+fn a_malformed_match_line_refuses_the_file() {
+    for line in ["Match host", "Match all host x", "Match bogus x"] {
+        let home = tempfile::tempdir().unwrap();
+        let path = write(
+            home.path(),
+            ".ssh/config",
+            &format!("Host a\n  HostName a.example\n{line}\n  Port 1\n"),
+        );
+        let err = read_ssh_config(&path, home.path(), LOCAL, &[]).unwrap_err();
+        assert_eq!(err.kind, SshConfigImportErrorKind::Match, "{line}");
+    }
+}
+
+#[test]
+fn a_match_line_without_criteria_refuses_the_file() {
+    // The reader reports it as a generic missing argument, not as a `Match`.
+    let home = tempfile::tempdir().unwrap();
+    let path = write(home.path(), ".ssh/config", "Host a\nMatch\n  Port 1\n");
     let err = read_ssh_config(&path, home.path(), LOCAL, &[]).unwrap_err();
-    assert_eq!(err.kind, SshConfigImportErrorKind::Match);
-    assert_eq!(err.line, Some(3));
+    assert_eq!(err.kind, SshConfigImportErrorKind::InvalidValue);
 }
 
 #[test]

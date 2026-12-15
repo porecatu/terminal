@@ -4,18 +4,22 @@
 //! RF-20.7). The result is data: candidates with a typed state and a typed
 //! error, never prose. The import is a copy, not a link (RF-20.6).
 //!
-//! `Match` is the one thing `ssh2-config` cannot read, and it refuses it in
-//! the default mode with `unknown field: Match`. Tolerating unknown fields
-//! would be worse: the directives under a `Match` would be merged into the
-//! `Host` block above it (a probe showed `HostName` of the `Match` replacing
-//! the one of the block). So the reader runs without `ALLOW_UNKNOWN_FIELDS`
-//! and a file with `Match` is a refused file (ADR-0075 §7).
+//! `Match` blocks are read by `ssh2-config` 0.10 and resolved per candidate,
+//! the way `ssh` does, with the alias and the local user as the query
+//! (ADR-0131). The criteria the reader cannot decide on its own (`exec`,
+//! `localnetwork`, `tagged`, `command`, `version`, `sessiontype`) are never
+//! run: the hook below answers "unknown", which makes the block not apply, and
+//! records that it was asked, so the candidate it touched is shown disabled
+//! instead of with values that `ssh` might not use. A file with a malformed
+//! `Match` line, an unknown directive or a bad value is still a refused file.
 
 use std::fs;
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use ssh2_config::{HostParams, ParseRule, SshConfig, SshParserError};
+use ssh2_config::{HostParams, HostQuery, ParseRule, SshConfig, SshParserError};
 
 use crate::profiles::{SshProfile, is_valid_ssh_host, is_valid_ssh_user};
 
@@ -25,6 +29,11 @@ const DEFAULT_PORT: u16 = 22;
 /// (RF-20.6). One reason per block: the first found, in this order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SshImportUnsupported {
+    /// A `Match` block with a criterion that is not decided here (`exec`,
+    /// `localnetwork`, `tagged`, `command`, `version`, `sessiontype`) was
+    /// reached by this host (ADR-0131). First in the order: the values of
+    /// the block cannot be trusted, so no other reason is reliable.
+    MatchCriterion,
     ProxyJump,
     ProxyCommand,
     LocalForward,
@@ -76,7 +85,9 @@ pub struct SshConfigImport {
 pub enum SshConfigImportErrorKind {
     /// The file exists but could not be read (permissions, not UTF-8).
     Unreadable,
-    /// A `Match` block: the reader does not support it (ADR-0075 §7).
+    /// A malformed `Match` line: a criterion without argument, `all` not
+    /// alone, an unknown criterion, a bad `localnetwork` list (ADR-0131).
+    /// The reader names no line for it.
     Match,
     /// Any other directive the reader does not know.
     UnknownDirective { name: String },
@@ -127,9 +138,16 @@ pub fn read_ssh_config(
         Err(_) => return Err(error(None, SshConfigImportErrorKind::Unreadable)),
     };
     let mut reader = BufReader::new(text.as_bytes());
+    // Set by the hook whenever a block needs a criterion nobody decides here.
+    let undecided = Arc::new(AtomicBool::new(false));
+    let hook_flag = Arc::clone(&undecided);
     let config = SshConfig::default()
         .home_dir(home)
-        .parse(&mut reader, ParseRule::ALLOW_UNSUPPORTED_FIELDS)
+        .match_hook(move |_| {
+            hook_flag.store(true, Ordering::Relaxed);
+            None
+        })
+        .parse(&mut reader, ParseRule::STRICT)
         .map_err(|err| refused(err, &text))?;
 
     let mut aliases: Vec<&str> = Vec::new();
@@ -143,7 +161,16 @@ pub fn read_ssh_config(
     }
     let candidates = aliases
         .into_iter()
-        .map(|alias| candidate(alias, &config.query(alias), home, local_user, existing))
+        .map(|alias| {
+            undecided.store(false, Ordering::Relaxed);
+            let mut query = HostQuery::new(alias);
+            if !local_user.is_empty() {
+                query = query.local_user(local_user);
+            }
+            let params = config.query_with(&query);
+            let blocked = undecided.load(Ordering::Relaxed);
+            candidate(alias, &params, blocked, home, local_user, existing)
+        })
         .collect();
     Ok(SshConfigImport {
         file_found: true,
@@ -158,6 +185,7 @@ fn is_concrete(alias: &str) -> bool {
 fn candidate(
     alias: &str,
     params: &HostParams,
+    undecided_match: bool,
     home: &Path,
     local_user: &str,
     existing: &[SshProfile],
@@ -171,7 +199,7 @@ fn candidate(
         .and_then(|files| files.first())
         .map(|file| tilde_form(file, home))
         .unwrap_or_default();
-    let status = if let Some(reason) = unsupported(params) {
+    let status = if let Some(reason) = unsupported(params, undecided_match) {
         SshImportStatus::Unsupported(reason)
     } else if !is_valid_ssh_host(&host) {
         SshImportStatus::Invalid(SshImportInvalid::Host)
@@ -207,17 +235,18 @@ fn tilde_form(file: &Path, home: &Path) -> String {
     }
 }
 
-fn unsupported(params: &HostParams) -> Option<SshImportUnsupported> {
-    let ignored = |key: &str| params.unsupported_fields.contains_key(key);
-    if params.proxy_jump.is_some() {
+fn unsupported(params: &HostParams, undecided_match: bool) -> Option<SshImportUnsupported> {
+    if undecided_match {
+        Some(SshImportUnsupported::MatchCriterion)
+    } else if params.proxy_jump.is_some() {
         Some(SshImportUnsupported::ProxyJump)
-    } else if ignored("proxycommand") {
+    } else if params.proxy_command.is_some() {
         Some(SshImportUnsupported::ProxyCommand)
-    } else if ignored("localforward") {
+    } else if !params.local_forward.is_empty() {
         Some(SshImportUnsupported::LocalForward)
     } else if !params.remote_forward.is_empty() {
         Some(SshImportUnsupported::RemoteForward)
-    } else if ignored("dynamicforward") {
+    } else if !params.dynamic_forward.is_empty() {
         Some(SshImportUnsupported::DynamicForward)
     } else if params.certificate_file.is_some() {
         Some(SshImportUnsupported::CertificateFile)
@@ -234,14 +263,14 @@ fn error(line: Option<usize>, kind: SshConfigImportErrorKind) -> SshConfigImport
 fn refused(err: SshParserError, text: &str) -> SshConfigImportError {
     use SshConfigImportErrorKind as Kind;
     match err {
-        SshParserError::UnknownField(name, _) | SshParserError::UnsupportedField(name, _) => {
+        SshParserError::UnknownField(name, _) => {
             let line = directive_line(text, &name);
-            if name.eq_ignore_ascii_case("match") {
-                error(line, Kind::Match)
-            } else {
-                error(line, Kind::UnknownDirective { name })
-            }
+            error(line, Kind::UnknownDirective { name })
         }
+        SshParserError::MissingMatchArgument(_)
+        | SshParserError::MatchAllNotAlone
+        | SshParserError::UnsupportedMatchCriterion(_)
+        | SshParserError::InvalidLocalNetwork(_) => error(None, Kind::Match),
         SshParserError::Io(_) => error(None, Kind::Unreadable),
         SshParserError::IncludeCycle(_)
         | SshParserError::Glob(_)

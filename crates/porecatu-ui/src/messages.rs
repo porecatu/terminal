@@ -867,6 +867,7 @@ registry! {
             import_refused_value(),
             import_refused_include(),
             import_reason_already(),
+            import_reason_match_criterion(),
             import_reason_proxy_jump(),
             import_reason_proxy_command(),
             import_reason_local_forward(),

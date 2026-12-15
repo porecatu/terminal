@@ -1072,6 +1072,21 @@ user = "deploy"
     }
 
     #[test]
+    fn a_candidate_behind_an_undecided_match_is_disabled_with_its_reason() {
+        use porecatu_config::{SshConfigImport, SshImportStatus as S, SshImportUnsupported as No};
+        let draft = ProfilesDraft::new(&[]);
+        let list = ImportList::from_result(Ok(SshConfigImport {
+            file_found: true,
+            candidates: vec![candidate("office", S::Unsupported(No::MatchCriterion))],
+        }));
+        let content = build_profiles(&draft, Some(&list));
+        let rows = import_rows(&content);
+        let reason = rows[0].unavailable.as_deref().unwrap();
+        assert!(reason.contains("critério Match"), "{reason}");
+        assert!(reason.contains("exec"), "{reason}");
+    }
+
+    #[test]
     fn a_refused_file_shows_the_catalog_sentence_with_the_line_and_no_buttons() {
         use porecatu_config::SshConfigImportErrorKind as Kind;
         let draft = ProfilesDraft::new(&[]);
@@ -1089,7 +1104,7 @@ user = "deploy"
             })
             .collect::<Vec<_>>()
             .join("|");
-        assert!(text.contains("usa Match"), "{text}");
+        assert!(text.contains("linha Match"), "{text}");
         assert!(text.contains("Linha 7."), "{text}");
         assert!(!text.contains("unknown field"), "{text}");
         assert!(import_rows(&content).is_empty());
@@ -2635,6 +2650,7 @@ fn import_reason(catalog: &Catalog, status: &porecatu_config::SshImportStatus) -
     Some(match status {
         Status::Importable => return None,
         Status::AlreadyImported => p::import_reason_already(catalog),
+        Status::Unsupported(No::MatchCriterion) => p::import_reason_match_criterion(catalog),
         Status::Unsupported(No::ProxyJump) => p::import_reason_proxy_jump(catalog),
         Status::Unsupported(No::ProxyCommand) => p::import_reason_proxy_command(catalog),
         Status::Unsupported(No::LocalForward) => p::import_reason_local_forward(catalog),

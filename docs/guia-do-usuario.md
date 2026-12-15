@@ -653,10 +653,13 @@ novo) e pode ser editado; um campo inválido mostra o motivo logo abaixo da linh
   embutido não suporta (`ProxyJump`, `ProxyCommand`, `LocalForward`,
   `RemoteForward`, `DynamicForward`, `CertificateFile`), os que o perfil
   recusaria (host ou usuário com caractere proibido) e os que já são um perfil
-  (mesmo host, porta e usuário). `Include` é resolvido. Um arquivo com **`Match`**
-  é recusado inteiro: o Porecatu não lê `Match`, e a lista diz isso, com a
-  linha, em vez de importar dados trocados. O mesmo vale para uma diretiva que o
-  leitor não conhece.
+  (mesmo host, porta e usuário). `Include` é resolvido. **`Match`** é lido e
+  avaliado para cada bloco, como o `ssh` faz (`host`, `originalhost`, `user`,
+  `localuser`, `all`, `canonical`, `final`). Um bloco que o `Match` alcança por
+  `exec`, `localnetwork`, `tagged`, `command`, `version` ou `sessiontype` aparece
+  desabilitado, com o motivo: o Porecatu nunca executa esses comandos nem avalia
+  esses critérios. Um arquivo com linha `Match` malformada, diretiva que o leitor
+  não conhece ou valor inválido é recusado inteiro, e a lista diz isso.
 
 ### Escolher o perfil
 
@@ -808,8 +811,9 @@ chave do servidor.
 
 Em **Perfis**, **Importar do ~/.ssh/config** lista os blocos `Host` de destino
 concreto (veja "Editar os perfis pela tela"). É uma **cópia**: mudar o
-`~/.ssh/config` depois não muda os perfis. Um arquivo com `Match` é recusado
-inteiro, com a frase e a linha.
+`~/.ssh/config` depois não muda os perfis. `Match` é avaliado por bloco; um bloco
+que depende de `exec` e afins fica desabilitado, com o motivo. Arquivo com
+diretiva desconhecida ou valor inválido é recusado inteiro.
 
 ### O que não é suportado
 
