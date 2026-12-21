@@ -21,7 +21,7 @@ porecatu-protocol = { version = "=0.1.0", git = "https://github.com/porecatu/pro
 # ADR-0104 §2: `tokio` so em crate de rede folha, com runtime proprio; a mesma
 # versao exata em `porecatu-ssh` e aqui, subidas juntas (`cargo tree -d`).
 # Nunca em `[workspace.dependencies]`.
-tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "io-util"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "io-util"] }
 # ADR-0104 §1: WebSocket para o relay, TLS por `rustls` com raizes do sistema
 # (decisao do dono, 2026-11-16). Exato, a versao do Relay. Sem as features
 # padrao e sem `rustls-tls-webpki-roots` (a licenca CDLA dos dados do
@@ -58,4 +58,4 @@ gethostname = "=1.1.0"
 
 [dev-dependencies]
 tempfile = "3"
-tokio = { version = "=1.54.1", default-features = false, features = ["rt", "macros"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "macros"] }
