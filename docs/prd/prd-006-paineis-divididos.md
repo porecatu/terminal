@@ -116,6 +116,8 @@ A ambiguidade de "horizontal" entre emuladores é conhecida e está resolvida aq
 
 **RF-6.11** — O shell que termina sozinho (`exit`, `Ctrl+D`) fecha **aquele painel**, não a aba — mesma regra que o [ADR-0017](../adr/0017-ciclo-de-vida-da-aba.md) já dá à aba, um nível abaixo. Saída com código diferente de zero mantém o painel aberto com a nota de saída, como hoje.
 
+> **Emenda ([ADR-0132](../adr/0132-dispensar-o-aviso-do-codigo-de-saida-fecha-o-painel.md)).** O painel fica aberto só até o usuário dispensar o aviso do código de saída; dispensar fecha **aquele painel**, e a aba só fecha quando ele era o último (e não está fixada). A decisão é a do código zero.
+
 ### O divisor
 
 **RF-6.12** — O divisor é **espaço vazio**, com a mesma medida da margem entre a janela e o terminal. Não há linha, traço, alça nem sombra própria: o que separa dois painéis é o fundo da janela aparecendo entre dois quadros, exatamente como ele já aparece entre a janela e o terminal único de hoje.

@@ -5277,11 +5277,12 @@ impl WindowState {
     /// Fecha o diálogo sem confirmar -- `Esc`, o botão Cancelar, um clique
     /// fora. Num diálogo de host desconhecido isso **responde `Cancel`** à
     /// pergunta que o abriu (ADR-0075 §3): o backend nunca fica esperando, e
-    /// quem não confirmou não confiou.
-    fn dismiss_dialog(&mut self) {
-        let Some(dialog) = self.dialog.take() else {
-            return;
-        };
+    /// quem não confirmou não confiou. Devolve a ação que dispensar o diálogo
+    /// dispara (`ConfirmDialog::dismiss_action`) -- o aviso do código de saída
+    /// fecha o painel morto --, que o chamador executa.
+    fn dismiss_dialog(&mut self) -> Option<DialogAction> {
+        let dialog = self.dialog.take()?;
+        let on_dismiss = dialog.dismiss_action();
         // O que foi digitado morre aqui, zerado, sem ir a lugar nenhum.
         self.secret_field = None;
         // Um aviso vivo fechado não reabre a cada atualização.
@@ -5296,6 +5297,7 @@ impl WindowState {
         {
             runtime.terminal.answer(prompt_id, Answer::Cancel);
         }
+        on_dismiss
     }
 
     /// Abre o diálogo da primeira pergunta pendente cujo painel a janela
@@ -5477,10 +5479,7 @@ impl WindowState {
             );
             return match outcome {
                 secret_dialog::SecretKey::None => None,
-                secret_dialog::SecretKey::Cancel => {
-                    self.dismiss_dialog();
-                    None
-                }
+                secret_dialog::SecretKey::Cancel => self.dismiss_dialog(),
                 secret_dialog::SecretKey::Submit => {
                     // O diálogo e o campo seguem de pé: `run_dialog_action` lê a
                     // caixa "Lembrar", tira o campo e o entrega, movido.
@@ -5495,10 +5494,7 @@ impl WindowState {
             };
         }
         match &event.logical_key {
-            Key::Named(NamedKey::Escape) => {
-                self.dismiss_dialog();
-                None
-            }
+            Key::Named(NamedKey::Escape) => self.dismiss_dialog(),
             Key::Named(NamedKey::Enter) => {
                 let focused = dialog.focused();
                 let action = dialog.action.clone();
@@ -5510,8 +5506,7 @@ impl WindowState {
                     self.dialog = None;
                     Some(discard)
                 } else {
-                    self.dismiss_dialog();
-                    None
+                    self.dismiss_dialog()
                 }
             }
             Key::Named(NamedKey::Tab | NamedKey::ArrowLeft | NamedKey::ArrowRight) => {
@@ -10427,6 +10422,42 @@ impl App {
         }
     }
 
+    /// O aviso do código de saída do painel `pane_id` foi dispensado: o painel
+    /// morto sai. A decisão é a do código zero (`pinned::exit_disposition`):
+    /// um painel que não é o último fecha só ele, o último fecha a aba, e o
+    /// último de uma fixada continua `Exited`. Nada a fazer se o painel já
+    /// sumiu ou não está mais `Exited`.
+    fn close_exited_pane(
+        &mut self,
+        window_id: WindowId,
+        tab_id: TabId,
+        pane_id: PaneId,
+        event_loop: &ActiveEventLoop,
+    ) {
+        let Some(state) = self.windows.get_mut(&window_id) else {
+            return;
+        };
+        let Some(tab) = state.workspace.tab(tab_id) else {
+            return;
+        };
+        if !tab
+            .panes()
+            .pane(pane_id)
+            .is_some_and(|pane| pane.is_exited())
+        {
+            return;
+        }
+        let is_last_pane = tab.panes().leaves_in_order().len() <= 1;
+        match pinned::exit_disposition(true, is_last_pane, state.workspace.is_pinned(tab_id)) {
+            pinned::ExitDisposition::CloseTab => self.close_tab_now(window_id, tab_id, event_loop),
+            pinned::ExitDisposition::ClosePane => {
+                state.close_pane_unconditionally(tab_id, pane_id, self.cell_metrics, &self.style);
+                state.window.request_redraw();
+            }
+            pinned::ExitDisposition::KeepExited => {}
+        }
+    }
+
     /// Executa a ação de um diálogo confirmado (`Enter` no botão de
     /// confirmar, ou clique nele) -- resolvido aqui, não em `WindowState`,
     /// porque `CloseWindow` precisa remover a janela do mapa de `App`.
@@ -10482,6 +10513,10 @@ impl App {
             | DialogAction::PairDevice(_) => {}
             // Aviso que só informa: fechar é tudo.
             DialogAction::Notice => {}
+            // Dispensar o aviso do código de saída: o painel morto sai.
+            DialogAction::CloseExited(tab_id, pane_id) => {
+                self.close_exited_pane(window_id, tab_id, pane_id, event_loop);
+            }
             // "Reconectar agora" do aviso de reconexão (ADR-0076 §5).
             DialogAction::ReconnectNow(tab_id, pane_id) => {
                 self.ssh_reconnect_pane((window_id, tab_id, pane_id), Instant::now());
@@ -13175,9 +13210,14 @@ impl ApplicationHandler<Wakeup> for App {
                                         msg::dialog::notice::title_ssh(&self.catalog),
                                         &note,
                                     ),
-                                    None => info_dialog(
+                                    // Dispensar o aviso do código de saída fecha o
+                                    // painel morto (`DialogAction::CloseExited`).
+                                    None => ConfirmDialog::exited_notice(
                                         &self.catalog,
+                                        msg::dialog::notice::title(&self.catalog),
                                         &msg::note::process_exited(&self.catalog, code),
+                                        tab_id,
+                                        pane_id,
                                     ),
                                 };
                                 state.notices.push(tab_id, pane_id, dialog);
@@ -15723,7 +15763,9 @@ impl App {
                     }
                 } else {
                     // Cancelar, ou um clique fora de tudo.
-                    state.dismiss_dialog();
+                    if let Some(action) = state.dismiss_dialog() {
+                        self.run_dialog_action(window_id, action, event_loop);
+                    }
                 }
             }
             if let Some(state) = self.windows.get(&window_id) {

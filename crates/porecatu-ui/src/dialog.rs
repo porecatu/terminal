@@ -111,6 +111,12 @@ pub enum DialogAction {
     /// o aceita; recusar, `Esc` e o prazo, não. Quem responde é a janela de
     /// configurações, que guarda o pedido.
     PairDevice(PairingId),
+    /// Dispensar o aviso do código de saída de um painel `Exited` (o processo
+    /// local terminou com código diferente de zero): o painel morto sai junto
+    /// -- o painel, se a aba tem outros, ou a aba, se era o último. Só roda na
+    /// **dispensa** do aviso (`ConfirmDialog::dismiss_action`); uma fixada
+    /// continua `Exited`, como em `pinned::exit_disposition`.
+    CloseExited(TabId, PaneId),
 }
 
 impl DialogAction {
@@ -132,6 +138,7 @@ impl DialogAction {
             | Self::Secret(tab, _, _)
             | Self::ReconnectNow(tab, _)
             | Self::ConnectDormant(tab, _)
+            | Self::CloseExited(tab, _)
             | Self::EndProcess { tab, .. } => retarget(tab),
             Self::CloseWindow
             | Self::CloseGroup(_)
@@ -273,6 +280,10 @@ pub struct ConfirmDialog {
     /// O que o botão do meio faz, quando ele existe e não é o do diálogo de
     /// configurações (que responde sozinho): o "Não mostrar mais" do convite.
     pub discard_action: Option<Box<DialogAction>>,
+    /// O que **dispensar** o diálogo (`Esc`, o botão de fechar, um clique
+    /// fora) faz, além de fechá-lo: o aviso do código de saída fecha o painel
+    /// morto. `None` nos outros, em que dispensar é só fechar.
+    pub dismiss_action: Option<Box<DialogAction>>,
     /// O aviso que um igual substitui (reconexão), em vez de empilhar.
     pub slot: Option<NoticeSlot>,
     /// Linhas entre o corpo e os botões; vazio nos diálogos de sempre.
@@ -315,6 +326,7 @@ impl ConfirmDialog {
             discard_label: None,
             action,
             discard_action: None,
+            dismiss_action: None,
             slot: None,
             lines: Vec::new(),
             secret: None,
@@ -339,6 +351,9 @@ impl ConfirmDialog {
         self.action.retarget_tab(old, new);
         if let Some(discard) = self.discard_action.as_deref_mut() {
             discard.retarget_tab(old, new);
+        }
+        if let Some(dismiss) = self.dismiss_action.as_deref_mut() {
+            dismiss.retarget_tab(old, new);
         }
         if let Some(slot) = self.slot.as_mut() {
             slot.retarget_tab(old, new);
@@ -591,6 +606,20 @@ impl ConfirmDialog {
         dialog
     }
 
+    /// Aviso do código de saída do processo do painel `(tab, pane)`: só
+    /// informa, e dispensá-lo fecha o painel morto (`DialogAction::CloseExited`).
+    pub fn exited_notice(
+        catalog: &Catalog,
+        title: impl Into<String>,
+        text: &str,
+        tab: TabId,
+        pane: PaneId,
+    ) -> Self {
+        let mut dialog = Self::notice(catalog, title, text);
+        dialog.dismiss_action = Some(Box::new(DialogAction::CloseExited(tab, pane)));
+        dialog
+    }
+
     /// Aviso de erro: o corpo na cor de erro.
     pub fn error_notice(catalog: &Catalog, title: impl Into<String>, text: &str) -> Self {
         let mut dialog = Self::notice(catalog, title, text);
@@ -684,6 +713,11 @@ impl ConfirmDialog {
     /// A ação do botão do meio, se o diálogo tem uma.
     pub fn discard_action(&self) -> Option<DialogAction> {
         self.discard_action.as_deref().cloned()
+    }
+
+    /// A ação que dispensar o diálogo dispara, se ele tem uma.
+    pub fn dismiss_action(&self) -> Option<DialogAction> {
+        self.dismiss_action.as_deref().cloned()
     }
 
     /// Troca o conteúdo de um aviso vivo por `other`, que o substitui,
@@ -1089,6 +1123,7 @@ mod tests {
                 DialogAction::Secret(new, pane, prompt),
                 DialogAction::ReconnectNow(new, pane),
                 DialogAction::ConnectDormant(new, pane),
+                DialogAction::CloseExited(new, pane),
                 DialogAction::EndProcess {
                     tab: new,
                     pane,
@@ -1134,6 +1169,31 @@ mod tests {
             action.retarget_tab(old, new);
             assert_eq!(action, before);
         }
+    }
+
+    #[test]
+    fn the_exit_code_notice_closes_the_dead_pane_when_dismissed() {
+        let en = test_support::en_us();
+        let (old, new, pane) = (TabId::new(3), TabId::new(90), PaneId::new(4));
+        let mut notice = ConfirmDialog::exited_notice(&en, "Notice", "exit code 1", old, pane);
+        // Only informs: no confirm button, and the plain notice has no
+        // dismiss action.
+        assert!(!notice.has_confirm());
+        assert_eq!(notice.action, DialogAction::Notice);
+        assert_eq!(
+            notice.dismiss_action(),
+            Some(DialogAction::CloseExited(old, pane))
+        );
+        assert_eq!(
+            ConfirmDialog::notice(&en, "Notice", "x").dismiss_action(),
+            None
+        );
+        // A pane that changed window is still the one that closes.
+        notice.retarget_tab(old, new);
+        assert_eq!(
+            notice.dismiss_action(),
+            Some(DialogAction::CloseExited(new, pane))
+        );
     }
 
     #[test]

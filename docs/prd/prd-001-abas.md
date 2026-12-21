@@ -35,6 +35,8 @@ Todo usuário do Porecatu. Este é o recurso de base.
 
 > **Emenda ([PRD-006](prd-006-paineis-divididos.md) RF-6.11, [ADR-0053](../adr/0053-paineis-divididos.md) §10).** Numa aba dividida, o shell que encerra por conta própria fecha **aquele painel**, e a aba só fecha quando ele era o último. A regra do código diferente de zero desce junto: o painel fica aberto com a nota de saída, no lugar dela.
 
+> **Emenda ([ADR-0132](../adr/0132-dispensar-o-aviso-do-codigo-de-saida-fecha-o-painel.md)).** A aba que falhou fica aberta **só até o usuário dispensar o aviso do código de saída** (`Esc`, fechar ou clique fora): dispensar fecha o painel morto — a aba, se era o último painel. A mensagem de erro já foi vista, que era o motivo de mantê-la. A aba **fixada** continua aberta e `Exited` (RF-21.24), e os avisos de conexão SSH não fecham nada.
+
 **RF-1.4** — Fechar a última aba de uma janela fecha a janela. Fechar a última janela encerra o app, gravando a sessão de forma síncrona antes de sair.
 
 **RF-1.5** — Ao fechar uma aba, o foco vai para a aba seguinte do mesmo grupo; não havendo, para a anterior do mesmo grupo; não havendo, para a aba mais próxima do grupo adjacente.
@@ -117,6 +119,11 @@ Cenário: saída com erro mantém a aba aberta
   Dado uma aba com um comando em execução
   Quando o processo encerra com código 1
   Então a aba permanece aberta exibindo o código de saída
+
+Cenário: dispensar o código de saída fecha a aba
+  Dado uma aba, não fixada, que encerrou com código 1 e mostra o aviso do código de saída
+  Quando o usuário dispensa o aviso
+  Então a aba fecha
 
 Cenário: foco após fechar
   Dado três abas no mesmo grupo, com a do meio ativa

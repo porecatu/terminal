@@ -20,7 +20,7 @@
 | [0014](0014-superficie-de-aviso-e-dialogo.md) | Superfície de aviso, diálogo e menu de contexto | Aceito · menu de contexto revisto por ADR-0070 (**parcial**: o menu de perfis, ancorado num botão) · diálogo e canais revistos por ADR-0075 (**parcial**: campo, caixa de marcar e linhas de dado; consumidores do SSH) |
 | [0015](0015-multiplas-janelas.md) | Múltiplas janelas no v1, em escopo mínimo | Aceito · "Escopo" Superseded by ADR-0059 (**parcial**: uma janela sem abas, a de configurações) · "Escopo" e "Refino do ADR-0007" revistos por ADR-0090 (**parcial**: abas e grupos mudam de janela; o endereço do wakeup deixa de ser fixo no spawn) |
 | [0016](0016-fontes-embutidas.md) | Fontes do design embutidas no binário | Superseded by ADR-0024 · "embutidas" revisto por ADR-0084 (**parcial**: a fonte de interface é a do sistema) |
-| [0017](0017-ciclo-de-vida-da-aba.md) | Ciclo de vida e identidade da aba | Superseded by ADR-0034, ADR-0037 e ADR-0053 (os três **parcialmente**) · cobertura do RF-1.6 revista por ADR-0071 (**parcial**: aba SSH do cliente embutido confirma) · §6 revisto por ADR-0086 (**parcial**: último painel de aba fixada não fecha a aba) |
+| [0017](0017-ciclo-de-vida-da-aba.md) | Ciclo de vida e identidade da aba | Superseded by ADR-0034, ADR-0037 e ADR-0053 (os três **parcialmente**) · §6 revisto por ADR-0132 (**parcial**: dispensar o aviso do código de saída fecha o painel) · cobertura do RF-1.6 revista por ADR-0071 (**parcial**: aba SSH do cliente embutido confirma) · §6 revisto por ADR-0086 (**parcial**: último painel de aba fixada não fecha a aba) |
 | [0018](0018-composicao-de-frame.md) | Composição de frame: camadas, recorte e medição de texto | Aceito |
 | [0019](0019-tooltip.md) | Tooltip, o quarto widget de chrome | Aceito · gatilho revisto por ADR-0087 (**parcial**: aba fixada sempre tem tooltip) |
 | [0020](0020-grupos-explicitos.md) | Grupos explícitos: multiplicidade do implícito, colapso e foco | Aceito · §2 e §3 revistos por ADR-0086 (**parcial**: fixadas na frente da ordem visual, `track_order()`, escada de foco com a zona) |
@@ -133,6 +133,7 @@
 | [0129](0129-icone-da-aba-colapsada-como-botao.md) | Grupo colapsado: o ícone de cada aba é um botão quadrado (hover, pressionado) que expande o grupo e ativa a aba | Aceito — verificado só por teste automatizado; aval visual do dono pendente |
 | [0130](0130-paleta-de-grupos-material-400.md) | Paleta de grupos: dez cores, tom 400 do Material Design, numa fileira só no editor (popover de 380px) | Aceito — verificado só por teste automatizado; aval visual do dono pendente |
 | [0131](0131-importar-ssh-config-com-match.md) | Importar do `~/.ssh/config` lendo `Match`: `ssh2-config` 0.10, critérios decididos pelo leitor, os demais desabilitam só o bloco que alcançam | Aceito — verificado só por teste automatizado; aval visual do dono pendente · revisa ADR-0075 §7 (**parcial**) |
+| [0132](0132-dispensar-o-aviso-do-codigo-de-saida-fecha-o-painel.md) | Dispensar o aviso do código de saída fecha o painel morto (a aba, se era o último; a fixada continua `Exited`) | Aceito — verificado só por teste automatizado · revisa ADR-0017 §6 (**parcial**) |
 
 ## Convenção
 
