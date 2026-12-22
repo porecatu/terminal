@@ -38,11 +38,12 @@ primeiro release.
   que vence o indicador e usa o Acento do botão de aparelhos conectados. O hover
   no ícone mostra o título da aba. A pílula não muda de largura ao trocar de
   ícone. Aval visual do dono pendente.
-- **Dependências:** `russh` 0.65.4 → 0.66.1 (as features que a 0.65 trazia
+- **Dependências:** `russh` 0.65.4 → 0.66.2 (as features que a 0.65 trazia
   sempre ligadas, como ECDSA e chave com passphrase, agora são listadas uma a
   uma em `porecatu-ssh`; [ADR-0072](docs/adr/0072-cliente-ssh-embutido.md)),
-  `rustls` 0.23.46 → 0.23.48, `sysinfo` 0.40.4 → 0.40.5, `winreg` 0.10.1 →
-  0.56.0 e `x11rb` 0.13.2 → 0.14.0.
+  `rustls` 0.23.46 → 0.23.49, `tokio` 1.54.1 → 1.54.2, `fontconfig-parser`
+  0.5.8 → 0.5.9, `sysinfo` 0.40.4 → 0.40.5, `winreg` 0.10.1 → 0.56.0 e
+  `x11rb` 0.13.2 → 0.14.0.
 - **Fonte da interface lida do sistema** ([ADR-0123](docs/adr/0123-fonte-de-interface-lida-do-sistema.md)).
   O texto da barra de abas (rótulo, nome do grupo, renomear) tem o tamanho da
   fonte de interface do sistema, não mais um valor fixo por plataforma: no
