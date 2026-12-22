@@ -33,7 +33,7 @@ russh = { version = "=0.66.1", default-features = false, features = [
 # `[workspace.dependencies]`, para nenhum outro crate importá-lo por
 # conveniência. ADR-0104 §2: a mesma versão exata aqui e em `porecatu-remote`,
 # subidas juntas (`cargo tree -d`).
-tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "io-util"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "io-util"] }
 # ADR-0074 §2: o hash do `known_hosts` e a comparação em tempo constante vêm da
 # pilha RustCrypto que o `russh` já traz, nas versões da árvore. `ring` é o
 # backend que o `russh` usa, e aqui só sorteia o sal de uma entrada em hash.
