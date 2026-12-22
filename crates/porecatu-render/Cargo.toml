@@ -25,7 +25,7 @@ unicode-script = "0.5"
 # `fontconfig`), na mesma versão; licença MIT, compatível com a GPLv3
 # (ADR-0010).
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
-fontconfig-parser = "=0.5.8"
+fontconfig-parser = "=0.5.9"
 
 # Tamanho da fonte de interface do sistema (`src/system_font.rs`, ADR-0123).
 # Os dois já estão na árvore, nas mesmas versões: `winreg` pelo
