@@ -116,17 +116,17 @@ impl Handler for Client {
 }
 
 fn client_config(registered: &[Algorithm]) -> client::Config {
-    client::Config {
-        keepalive_interval: Some(KEEPALIVE_INTERVAL),
-        keepalive_max: KEEPALIVE_MAX,
-        // Sessão ociosa por horas é uso normal (ADR-0076 §1).
-        inactivity_timeout: None,
-        preferred: Preferred {
-            key: Cow::Owned(prefer_registered(&Preferred::DEFAULT.key, registered)),
-            ..Preferred::DEFAULT
-        },
-        ..client::Config::default()
-    }
+    // `Config` é `#[non_exhaustive]` desde a russh 0.67: campo a campo.
+    let mut config = client::Config::default();
+    config.keepalive_interval = Some(KEEPALIVE_INTERVAL);
+    config.keepalive_max = KEEPALIVE_MAX;
+    // Sessão ociosa por horas é uso normal (ADR-0076 §1).
+    config.inactivity_timeout = None;
+    config.preferred = Preferred {
+        key: Cow::Owned(prefer_registered(&Preferred::DEFAULT.key, registered)),
+        ..Preferred::DEFAULT
+    };
+    config
 }
 
 /// ADR-0074 §3: os tipos de chave que o host já tem registrados vão primeiro,

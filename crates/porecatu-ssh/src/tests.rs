@@ -467,13 +467,12 @@ fn spawn_server(
     script: Script,
     log: Arc<ServerLog>,
 ) -> JoinHandle<()> {
-    let config = Arc::new(server::Config {
-        keys: vec![host_key],
-        auth_rejection_time: Duration::from_millis(1),
-        auth_rejection_time_initial: Some(Duration::ZERO),
-        methods: auth.methods(),
-        ..server::Config::default()
-    });
+    let mut config = server::Config::default();
+    config.keys = vec![host_key];
+    config.auth_rejection_time = Duration::from_millis(1);
+    config.auth_rejection_time_initial = Some(Duration::ZERO);
+    config.methods = auth.methods();
+    let config = Arc::new(config);
     let mut srv = ShellServer {
         script,
         authorized,
